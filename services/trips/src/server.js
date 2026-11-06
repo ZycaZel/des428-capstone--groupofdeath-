@@ -1,18 +1,60 @@
-// Trips service - step 0 stub.
-// Only answers /health so docker compose can boot and check it.
-// The real trip routes are copied in from the monolith's trips module later.
+// Boot: wait for our Postgres, create + seed our tables, start the scheduled-trip sweeper, listen.
 "use strict";
 
-const express = require("express");
+const config = require("./config");
+const db = require("./db");
+const service = require("./service");
+const { buildApp } = require("./app");
 
-const app = express();
-const port = Number(process.env.PORT || 3001);
+async function waitForDb(attempts = 30) {
+  for (let i = 1; i <= attempts; i++) {
+    try {
+      await db.ping();
+      return;
+    } catch (err) {
+      // Log WHY (wrong password, wrong host, not started yet...), not just that it failed.
+      console.log(JSON.stringify({ level: "warn", service: "trips", msg: "database not ready", attempt: i, err: err.message }));
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+  }
+  throw new Error("database never became ready");
+}
 
-// Liveness: the process is up. Never touches the database.
-app.get("/health", (req, res) => {
-  res.json({ status: "ok", service: "trips" });
-});
+let sweeping = false;
+function startScheduler() {
+  const timer = setInterval(async () => {
+    if (sweeping) return; // never overlap two sweeps
+    sweeping = true;
+    try {
+      await service.dispatchDueScheduledTrips();
+    } catch (err) {
+      console.error(JSON.stringify({ level: "error", service: "trips", msg: "scheduler tick failed", err: err.message }));
+    } finally {
+      sweeping = false;
+    }
+  }, config.schedulerIntervalMs);
+  timer.unref();
+  return timer;
+}
 
-app.listen(port, () => {
-  console.log(JSON.stringify({ level: "info", msg: "trips service listening", port }));
+async function main() {
+  await waitForDb();
+  await db.migrateAndSeed();
+  const timer = config.schedulerAutostart ? startScheduler() : null;
+  const server = buildApp().listen(config.port, () => {
+    console.log(JSON.stringify({ level: "info", service: "trips", msg: "listening", port: config.port }));
+  });
+
+  const shutdown = () => {
+    if (timer) clearInterval(timer);
+    server.close(() => db.pool.end().finally(() => process.exit(0)));
+    setTimeout(() => process.exit(1), 10_000).unref();
+  };
+  process.on("SIGTERM", shutdown);
+  process.on("SIGINT", shutdown);
+}
+
+main().catch((err) => {
+  console.error(JSON.stringify({ level: "error", service: "trips", msg: "failed to start", err: err.message }));
+  process.exit(1);
 });

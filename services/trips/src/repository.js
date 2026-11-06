@@ -1,0 +1,254 @@
+// SQL only, ported from the monolith's trips + bidding repositories to PostgreSQL.
+// Every function takes `q` first: the pool, or a transaction client from db.withTransaction(),
+// so the caller decides what runs in one transaction.
+//
+// The concurrency guards are UNCHANGED in shape: each state change is ONE conditional UPDATE whose
+// WHERE clause is the precondition. In Postgres, a second concurrent UPDATE on the same row waits
+// for the first to commit, then re-checks its WHERE clause against the new row, so exactly one
+// racer matches (rowCount 1) and the other gets rowCount 0 -> 409. No read-then-write gap.
+"use strict";
+
+const TRIP_COLS = `id, rider_id, driver_id, pickup_addr, pickup_lat, pickup_lng, dropoff_addr,
+  dropoff_lat, dropoff_lng, zone_id, vehicle_type_id, ride_type, status, distance_km, fare_cents,
+  max_fare_cents, scheduled_at, cancelled_by, cancel_reason_code, cancelled_at, requested_at,
+  matched_at, completed_at`;
+
+const one = (r) => r.rows[0];
+const count = (r) => Number(r.rows[0].n); // COUNT(*) is a bigint, which pg returns as a string
+
+// ---- trips ----------------------------------------------------------------------------------
+
+async function insertTrip(q, t) {
+  const r = await q.query(
+    `INSERT INTO trips
+       (rider_id, pickup_addr, pickup_lat, pickup_lng, dropoff_addr, dropoff_lat, dropoff_lng,
+        zone_id, vehicle_type_id, distance_km, ride_type, status, max_fare_cents, scheduled_at,
+        requested_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+     RETURNING id`,
+    [t.riderId, t.pickupAddr, t.pickupLat, t.pickupLng, t.dropoffAddr, t.dropoffLat, t.dropoffLng,
+      t.zoneId, t.vehicleTypeId, t.distanceKm, t.rideType, t.status, t.maxFareCents, t.scheduledAt,
+      t.requestedAt]
+  );
+  return one(r).id;
+}
+
+async function findById(q, id) {
+  return one(await q.query(`SELECT ${TRIP_COLS} FROM trips WHERE id = $1`, [id]));
+}
+
+async function listForRider(q, riderId, { limit, offset }) {
+  return (await q.query(
+    `SELECT ${TRIP_COLS} FROM trips WHERE rider_id = $1 ORDER BY id DESC LIMIT $2 OFFSET $3`,
+    [riderId, limit, offset]
+  )).rows;
+}
+
+async function countForRider(q, riderId) {
+  return count(await q.query("SELECT COUNT(*) AS n FROM trips WHERE rider_id = $1", [riderId]));
+}
+
+async function listForDriver(q, driverId, { limit, offset }) {
+  return (await q.query(
+    `SELECT ${TRIP_COLS} FROM trips WHERE driver_id = $1 ORDER BY id DESC LIMIT $2 OFFSET $3`,
+    [driverId, limit, offset]
+  )).rows;
+}
+
+async function countForDriver(q, driverId) {
+  return count(await q.query("SELECT COUNT(*) AS n FROM trips WHERE driver_id = $1", [driverId]));
+}
+
+// Open work a driver can pick up: instant trips awaiting a driver + bidding trips still open.
+async function listAvailable(q, { vehicleTypeId, limit, offset }) {
+  const where = `((status = 'requested' AND ride_type = 'instant') OR status = 'bidding')
+                 AND driver_id IS NULL`;
+  if (vehicleTypeId) {
+    return (await q.query(
+      `SELECT ${TRIP_COLS} FROM trips WHERE ${where} AND vehicle_type_id = $1
+       ORDER BY id DESC LIMIT $2 OFFSET $3`,
+      [vehicleTypeId, limit, offset]
+    )).rows;
+  }
+  return (await q.query(
+    `SELECT ${TRIP_COLS} FROM trips WHERE ${where} ORDER BY id DESC LIMIT $1 OFFSET $2`,
+    [limit, offset]
+  )).rows;
+}
+
+async function listAll(q, { limit, offset }) {
+  return (await q.query(`SELECT ${TRIP_COLS} FROM trips ORDER BY id DESC LIMIT $1 OFFSET $2`, [limit, offset])).rows;
+}
+
+async function countAll(q) {
+  return count(await q.query("SELECT COUNT(*) AS n FROM trips"));
+}
+
+// THE lost-update guard: exactly one of two concurrent accepts wins.
+async function acceptAtomic(q, tripId, driverId, matchedAt) {
+  return (await q.query(
+    `UPDATE trips SET driver_id = $1, status = 'matched', matched_at = $2
+     WHERE id = $3 AND status = 'requested' AND ride_type = 'instant' AND driver_id IS NULL`,
+    [driverId, matchedAt, tripId]
+  )).rowCount;
+}
+
+// Bid-accept sibling: exactly one accept flips a 'bidding' trip to 'matched' with the locked fare.
+async function matchFromBidding(q, tripId, driverId, fareCents, matchedAt) {
+  return (await q.query(
+    `UPDATE trips SET driver_id = $1, status = 'matched', fare_cents = $2, matched_at = $3
+     WHERE id = $4 AND status = 'bidding' AND driver_id IS NULL`,
+    [driverId, fareCents, matchedAt, tripId]
+  )).rowCount;
+}
+
+async function dispatchScheduledAtomic(q, tripId) {
+  return (await q.query(
+    "UPDATE trips SET status = 'requested' WHERE id = $1 AND status = 'scheduled'",
+    [tripId]
+  )).rowCount;
+}
+
+async function listDueScheduled(q, nowIso, limit = 100) {
+  return (await q.query(
+    `SELECT ${TRIP_COLS} FROM trips WHERE status = 'scheduled' AND scheduled_at <= $1
+     ORDER BY id ASC LIMIT $2`,
+    [nowIso, limit]
+  )).rows;
+}
+
+async function startAtomic(q, tripId, driverId) {
+  return (await q.query(
+    "UPDATE trips SET status = 'enroute' WHERE id = $1 AND driver_id = $2 AND status = 'matched'",
+    [tripId, driverId]
+  )).rowCount;
+}
+
+async function completeAtomic(q, tripId, driverId, fareCents, completedAt) {
+  return (await q.query(
+    `UPDATE trips SET status = 'completed', fare_cents = $1, completed_at = $2
+     WHERE id = $3 AND driver_id = $4 AND status = 'enroute'`,
+    [fareCents, completedAt, tripId, driverId]
+  )).rowCount;
+}
+
+async function cancelByRiderAtomic(q, tripId, riderId, cancelledAt, reasonCode) {
+  return (await q.query(
+    `UPDATE trips SET status = 'cancelled', cancelled_by = 'rider', cancel_reason_code = $1, cancelled_at = $2
+     WHERE id = $3 AND rider_id = $4 AND status IN ('scheduled', 'bidding', 'requested', 'matched')`,
+    [reasonCode ?? null, cancelledAt, tripId, riderId]
+  )).rowCount;
+}
+
+async function cancelByDriverAtomic(q, tripId, driverId, cancelledAt, reasonCode) {
+  return (await q.query(
+    `UPDATE trips SET status = 'cancelled', cancelled_by = 'driver', cancel_reason_code = $1, cancelled_at = $2
+     WHERE id = $3 AND driver_id = $4 AND status IN ('matched', 'enroute')`,
+    [reasonCode ?? null, cancelledAt, tripId, driverId]
+  )).rowCount;
+}
+
+// trip_events: the lifecycle log, written in the same transaction as each state change.
+async function insertEvent(q, tripId, type, payload) {
+  await q.query(
+    "INSERT INTO trip_events (trip_id, type, payload_json, created_at) VALUES ($1, $2, $3, $4)",
+    [tripId, type, JSON.stringify(payload), new Date().toISOString()]
+  );
+}
+
+async function listEvents(q, tripId) {
+  return (await q.query(
+    "SELECT id, trip_id, type, payload_json, created_at FROM trip_events WHERE trip_id = $1 ORDER BY id",
+    [tripId]
+  )).rows;
+}
+
+async function findCancellationReason(q, slug) {
+  return one(await q.query("SELECT * FROM cancellation_reasons WHERE slug = $1", [slug]));
+}
+
+// ---- bids -----------------------------------------------------------------------------------
+
+const BID_COLS = "id, trip_id, driver_id, amount_cents, note, status, created_at";
+
+async function insertBid(q, { tripId, driverId, amountCents, note }) {
+  const r = await q.query(
+    `INSERT INTO bids (trip_id, driver_id, amount_cents, note, created_at)
+     VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+    [tripId, driverId, amountCents, note ?? null, new Date().toISOString()]
+  );
+  return one(r).id;
+}
+
+async function findBidById(q, id) {
+  return one(await q.query(`SELECT ${BID_COLS} FROM bids WHERE id = $1`, [id]));
+}
+
+async function listBidsForTrip(q, tripId) {
+  return (await q.query(`SELECT ${BID_COLS} FROM bids WHERE trip_id = $1 ORDER BY id ASC`, [tripId])).rows;
+}
+
+async function listBidsForDriver(q, driverId, { limit, offset }) {
+  return (await q.query(
+    `SELECT b.id, b.trip_id, b.driver_id, b.amount_cents, b.note, b.status, b.created_at,
+            t.status AS trip_status, t.ride_type AS trip_ride_type
+     FROM bids b JOIN trips t ON t.id = b.trip_id
+     WHERE b.driver_id = $1 ORDER BY b.id DESC LIMIT $2 OFFSET $3`,
+    [driverId, limit, offset]
+  )).rows;
+}
+
+async function countBidsForDriver(q, driverId) {
+  return count(await q.query("SELECT COUNT(*) AS n FROM bids WHERE driver_id = $1", [driverId]));
+}
+
+async function acceptBidAtomic(q, bidId, tripId) {
+  return (await q.query(
+    "UPDATE bids SET status = 'accepted' WHERE id = $1 AND trip_id = $2 AND status = 'pending'",
+    [bidId, tripId]
+  )).rowCount;
+}
+
+async function listOtherPendingDrivers(q, tripId, exceptBidId) {
+  return (await q.query(
+    "SELECT driver_id FROM bids WHERE trip_id = $1 AND id <> $2 AND status = 'pending'",
+    [tripId, exceptBidId]
+  )).rows.map((r) => r.driver_id);
+}
+
+async function rejectOtherBids(q, tripId, exceptBidId) {
+  return (await q.query(
+    "UPDATE bids SET status = 'rejected' WHERE trip_id = $1 AND id <> $2 AND status = 'pending'",
+    [tripId, exceptBidId]
+  )).rowCount;
+}
+
+async function withdrawBidAtomic(q, bidId, driverId) {
+  return (await q.query(
+    "UPDATE bids SET status = 'withdrawn' WHERE id = $1 AND driver_id = $2 AND status = 'pending'",
+    [bidId, driverId]
+  )).rowCount;
+}
+
+// ---- idempotency keys -----------------------------------------------------------------------
+
+async function findIdempotencyKey(q, key) {
+  return one(await q.query("SELECT * FROM idempotency_keys WHERE key = $1", [key]));
+}
+
+async function saveIdempotencyKey(q, key, endpoint, statusCode, body) {
+  await q.query(
+    `INSERT INTO idempotency_keys (key, endpoint, response_json, status_code, created_at)
+     VALUES ($1, $2, $3, $4, $5)`,
+    [key, endpoint, JSON.stringify(body), statusCode, new Date().toISOString()]
+  );
+}
+
+module.exports = {
+  insertTrip, findById, listForRider, countForRider, listForDriver, countForDriver, listAvailable,
+  listAll, countAll, acceptAtomic, matchFromBidding, dispatchScheduledAtomic, listDueScheduled,
+  startAtomic, completeAtomic, cancelByRiderAtomic, cancelByDriverAtomic, insertEvent, listEvents,
+  findCancellationReason, insertBid, findBidById, listBidsForTrip, listBidsForDriver,
+  countBidsForDriver, acceptBidAtomic, listOtherPendingDrivers, rejectOtherBids, withdrawBidAtomic,
+  findIdempotencyKey, saveIdempotencyKey,
+};

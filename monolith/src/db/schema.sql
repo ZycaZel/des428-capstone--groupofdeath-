@@ -165,7 +165,7 @@ CREATE INDEX idx_trips_scheduled ON trips(scheduled_at) WHERE status = 'schedule
 -- ---------------------------------------------------------------------------------------------
 CREATE TABLE payments (
   id            INTEGER PRIMARY KEY,
-  trip_id       INTEGER NOT NULL REFERENCES trips(id),
+  trip_id       INTEGER NOT NULL,                 -- Trips service id (no FK: other database)
   rider_id      INTEGER NOT NULL REFERENCES riders(id),
   amount_cents  INTEGER NOT NULL,
   status        TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'charged', 'refunded')),
@@ -182,7 +182,7 @@ CREATE INDEX idx_payments_trip_id ON payments(trip_id);
 -- ---------------------------------------------------------------------------------------------
 CREATE TABLE ratings (
   id            INTEGER PRIMARY KEY,
-  trip_id       INTEGER NOT NULL REFERENCES trips(id),
+  trip_id       INTEGER NOT NULL,                 -- Trips service id (no FK: other database)
   rider_id      INTEGER NOT NULL REFERENCES riders(id),
   driver_id     INTEGER NOT NULL REFERENCES drivers(id),
   reviewer_role TEXT NOT NULL DEFAULT 'rider' CHECK (reviewer_role IN ('rider', 'driver')),

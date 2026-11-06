@@ -8,10 +8,13 @@
 #   step 1  PRICING extracted: /pricing/* and /vehicle-types now go to the Pricing
 #           service, which owns the zones + vehicle_types tables in its own Postgres.
 #           The monolith asks Pricing over HTTP instead of reading those tables.
-#   next    TRIPS (stub only for now; receives no traffic yet)
+#   step 2  TRIPS service built and running (stage 1): own Postgres, full trip lifecycle +
+#           bidding + scheduled rides, settles money through the monolith's /internal/ API.
+#           NOT routed yet: nginx still sends /trips to the monolith until the cut-over.
 #
 # Tests:  docker compose run --rm pricing-test     (Pricing service, black-box)
 #         docker compose run --rm monolith-test    (monolith suite, talks to Pricing)
+#         docker compose run --rm trips-test       (Trips service end-to-end, with monolith + Pricing)
 #
 # Secrets come from environment variables (.env, never committed).
 # Copy .env.example to .env before the first run.
@@ -68,24 +71,32 @@ services:
     # healthcheck comes from the monolith's Dockerfile (GET /health)
 
   # ---------------------------------------------------------------------------
-  # TRIPS SERVICE (seam 1) - new Express service, its own Postgres.
-  # Step 0: only a /health stub; no traffic routed to it yet.
+  # TRIPS SERVICE (seam 1) - Express, its own Postgres.
+  # Owns trips, bids, trip_events, cancellation_reasons, idempotency_keys.
+  # Calls Pricing (fares) and the monolith's /internal/ API (driver approval,
+  # settle/refund money, notification events).
   # ---------------------------------------------------------------------------
   trips:
-    build: ./services/trips
+    build:
+      context: ./services/trips
+      target: runtime
     environment:
       PORT: "3001"
       DATABASE_URL: postgres://trips:${TRIPS_DB_PASSWORD:?set TRIPS_DB_PASSWORD in .env}@trips-db:5432/trips
+      # Until Area B brings Keycloak, Trips checks the monolith's own logins with the same secret.
+      JWT_SECRET: ${MONOLITH_JWT_SECRET:?set MONOLITH_JWT_SECRET in .env}
+      PRICING_URL: http://pricing:3003
+      MONOLITH_URL: http://monolith:8080
+      HTTP_TIMEOUT_MS: "2000"
+      ENABLE_TEST_RESET: ${TRIPS_ENABLE_TEST_RESET:-false}
     expose:
       - "3001"
     depends_on:
       trips-db:
         condition: service_healthy
-    healthcheck:
-      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3001/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
-      interval: 10s
-      timeout: 3s
-      retries: 5
+      pricing:
+        condition: service_healthy
+    # healthcheck comes from services/trips/Dockerfile (GET /ready = database answers)
     mem_limit: 256m
     restart: unless-stopped
 
@@ -187,6 +198,20 @@ services:
       PRICING_URL: http://pricing:3003
     depends_on:
       pricing:
+        condition: service_healthy
+
+  trips-test:
+    profiles: ["test"]
+    build:
+      context: ./services/trips
+      target: test
+    environment:
+      TRIPS_URL: http://trips:3001
+      MONOLITH_URL: http://monolith:8080
+    depends_on:
+      trips:
+        condition: service_healthy
+      monolith:
         condition: service_healthy
 
   monolith-test:

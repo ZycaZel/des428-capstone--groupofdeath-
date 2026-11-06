@@ -31,6 +31,7 @@ Password for all: `RideHail-2026!`
 
 ```bash
 docker compose run --rm pricing-test     # Pricing service, black-box over HTTP
+docker compose run --rm trips-test       # Trips service end-to-end (with the monolith + Pricing)
 docker compose run --rm monolith-test    # the monolith's own suite (prices trips through Pricing)
 ```
 
@@ -43,7 +44,7 @@ TODO (week 14): `scripts/beat1-happy-path.sh` ... `scripts/beat4-find-the-trace.
 ```
 gateway/nginx.conf     routing rules (strangler fig)
 monolith/              bangkok-ride as given
-services/trips/        seam 1 - Trips (next)
+services/trips/        seam 1 - Trips (built; cut-over in stage 3)
 services/pricing/      seam 2 - Pricing (extracted first)
 docs/                  dossier and evidence
 ```
