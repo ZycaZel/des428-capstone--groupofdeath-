@@ -2,6 +2,7 @@
 "use strict";
 
 const express = require("express");
+const asyncHandler = require("../util/asyncHandler");
 const tripsService = require("../modules/trips/service");
 const tripsRepository = require("../modules/trips/repository");
 const biddingService = require("../modules/bidding/service");
@@ -109,10 +110,10 @@ router.post("/driver/trips/:id/start", driverOnly, (req, res) => {
   }
 });
 
-router.post("/driver/trips/:id/complete", driverOnly, (req, res) => {
+router.post("/driver/trips/:id/complete", driverOnly, asyncHandler(async (req, res) => {
   const tripId = parseId(req.params.id, "trip id");
   try {
-    const result = tripsService.completeTrip(tripId, req.auth.sub);
+    const result = await tripsService.completeTrip(tripId, req.auth.sub, req.id);
     return flashRedirect(res, `/driver/trips/${tripId}`, {
       type: "success",
       message: `Trip completed — ฿${(result.driver_earning_cents / 100).toFixed(2)} earned`,
@@ -120,7 +121,7 @@ router.post("/driver/trips/:id/complete", driverOnly, (req, res) => {
   } catch (err) {
     return flashRedirect(res, `/driver/trips/${tripId}`, { type: "error", message: err.message });
   }
-});
+}));
 
 router.post("/driver/trips/:id/cancel", driverOnly, (req, res) => {
   const tripId = parseId(req.params.id, "trip id");

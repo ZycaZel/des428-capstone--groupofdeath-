@@ -108,8 +108,9 @@ test("a seeded driver can accept, start and complete a trip through the UI", asy
 });
 
 test("the same process also answers the JSON API", async () => {
-  const res = await request(app).get("/vehicle-types");
+  // Was GET /vehicle-types, which moved to the Pricing service; any public JSON route proves the point.
+  const res = await request(app).get("/drivers/1/ratings");
   assert.equal(res.status, 200);
   assert.match(res.headers["content-type"], /application\/json/);
-  assert.equal(res.body.length, 3);
+  assert.ok(Array.isArray(res.body));
 });

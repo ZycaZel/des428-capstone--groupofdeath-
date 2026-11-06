@@ -5,6 +5,7 @@ const { z } = require("zod");
 const { validateBody, validateQuery } = require("../../middleware/validate");
 const { authenticate, requireRider, requireDriver } = require("../../middleware/auth");
 const { parseId } = require("../../util/parseId");
+const asyncHandler = require("../../util/asyncHandler");
 const service = require("./service");
 const ratingsService = require("../ratings/service");
 
@@ -61,15 +62,16 @@ function setPaginationHeaders(res, { total, page }) {
 
 const router = express.Router();
 
-router.post("/trips", requireRider, validateBody(requestTripSchema), (req, res) => {
-  const { statusCode, body } = service.requestTrip(
+router.post("/trips", requireRider, validateBody(requestTripSchema), asyncHandler(async (req, res) => {
+  const { statusCode, body } = await service.requestTrip(
     req.auth.sub,
     req.body,
     idempotencyKeyOf(req),
-    "POST /trips"
+    "POST /trips",
+    req.id
   );
   res.status(statusCode).location(`/trips/${body.id}`).json(body);
-});
+}));
 
 router.get("/trips", authenticate, validateQuery(paginationSchema), (req, res) => {
   const { items, total, page } = service.listTrips(req.auth, req.query);
@@ -110,10 +112,10 @@ router.post("/trips/:id/start", requireDriver, (req, res) => {
   res.status(200).json(trip);
 });
 
-router.post("/trips/:id/complete", requireDriver, (req, res) => {
-  const result = service.completeTrip(parseId(req.params.id, "trip id"), req.auth.sub);
+router.post("/trips/:id/complete", requireDriver, asyncHandler(async (req, res) => {
+  const result = await service.completeTrip(parseId(req.params.id, "trip id"), req.auth.sub, req.id);
   res.status(200).json(result);
-});
+}));
 
 router.post("/trips/:id/cancel", requireRider, (req, res) => {
   const result = service.cancelTrip(parseId(req.params.id, "trip id"), req.auth.sub, reasonCodeOf(req));

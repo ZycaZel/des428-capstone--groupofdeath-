@@ -18,8 +18,7 @@ const { getDb } = require("../../db");
 const { withIdempotency } = require("../../db/idempotency");
 const { insertEvent: insertOutboxEvent } = require("../../db/events");
 const repository = require("./repository");
-const pricingService = require("../pricing/service");
-const pricingRepository = require("../pricing/repository");
+const pricingClient = require("../../clients/pricing");
 const paymentsService = require("../payments/service");
 const walletService = require("../wallet/service");
 const vehiclesService = require("../vehicles/service");
@@ -73,18 +72,10 @@ function assertParticipant(trip, auth) {
 }
 
 // The fare a completed trip charges. A bidding trip has its fare locked at accept time; otherwise
-// compute it, applying the vehicle multiplier on top of zone surge.
-function fareForCompletion(trip) {
+// the Pricing service computes it (zone surge x vehicle multiplier) from what the trip stored.
+async function fareForCompletion(trip, requestId) {
   if (trip.fare_cents != null) return trip.fare_cents;
-  const zone = pricingRepository.findZoneById(trip.zone_id);
-  const vehicleType = vehiclesService.getById(trip.vehicle_type_id);
-  const multiplier = vehicleType ? vehicleType.fare_multiplier : 1.0;
-  const estMinutes = pricingService.estimateMinutes(trip.distance_km);
-  return pricingService.computeFareCents(
-    trip.distance_km,
-    estMinutes,
-    zone.surge_multiplier * multiplier
-  );
+  return pricingClient.fareFor(trip, requestId);
 }
 
 function driverEarningOf(fareCents) {
@@ -109,10 +100,14 @@ function validateCancelReason(reasonCode, role, trip) {
   return reason.slug;
 }
 
-function requestTrip(riderId, input, idempotencyKey, endpoint) {
+async function requestTrip(riderId, input, idempotencyKey, endpoint, requestId) {
+  // Ask the Pricing service FIRST, outside the transaction: better-sqlite3 transactions are
+  // synchronous and cannot wait for a network reply. 400 on an unknown vehicle_type.
+  const located = await pricingClient.locate(input, requestId);
+
   const { statusCode, body } = withIdempotency(idempotencyKey, endpoint, () => {
     // actor = `rider:${riderId}` (passed below) scopes the key to this rider
-    const vehicleType = vehiclesService.resolveBySlug(input.vehicle_type); // 400 on unknown slug
+    const vehicleType = { id: located.vehicle_type_id, slug: located.vehicle_type };
     const rideType = input.ride_type === "bidding" ? "bidding" : "instant";
 
     if (rideType === "bidding" && (input.max_fare_cents == null || input.max_fare_cents <= 0)) {
@@ -135,13 +130,8 @@ function requestTrip(riderId, input, idempotencyKey, endpoint) {
     // bidding ride opens as 'bidding' and an instant ride as 'requested' (unchanged default).
     const status = scheduledAt ? "scheduled" : rideType === "bidding" ? "bidding" : "requested";
 
-    const distanceKm = pricingService.haversineKm(
-      input.pickup_lat,
-      input.pickup_lng,
-      input.dropoff_lat,
-      input.dropoff_lng
-    );
-    const zone = pricingService.resolveZoneForPoint(input.pickup_lat, input.pickup_lng);
+    const distanceKm = located.distance_km;
+    const zone = { id: located.zone_id };
 
     const tripId = repository.insertTrip({
       riderId,
@@ -215,7 +205,7 @@ function startTrip(tripId, driverId) {
   return run();
 }
 
-function completeTrip(tripId, driverId) {
+async function completeTrip(tripId, driverId, requestId) {
   const trip = repository.findById(tripId);
   if (!trip) throw new NotFoundError(`trip ${tripId} not found`);
   if (trip.driver_id !== driverId) throw new ForbiddenError("you are not the driver on this trip");
@@ -223,7 +213,9 @@ function completeTrip(tripId, driverId) {
     throw new ConflictError(`trip ${tripId} cannot complete from status "${trip.status}"`);
   }
 
-  const fareCents = fareForCompletion(trip);
+  // Network call to Pricing BEFORE the transaction (see requestTrip). The guards above run again
+  // inside the transaction's atomic UPDATE, so a state change while we waited still loses safely.
+  const fareCents = await fareForCompletion(trip, requestId);
   const driverEarning = driverEarningOf(fareCents);
 
   // .immediate() because this transaction moves money (credits the driver's ledger) — correct even

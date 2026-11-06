@@ -3,9 +3,15 @@
 # ONE command boots everything:   docker compose up --build
 # Reset to first boot:            docker compose down -v
 #
-# Step 0 of the migration ("strangler fig"): nginx sits in front and sends
-# EVERY request to the untouched monolith. Trips and Payments services boot
-# but receive no traffic yet. We move routes to them one at a time later.
+# Migration so far ("strangler fig"):
+#   step 0  nginx in front of the monolith (pass-through)
+#   step 1  PRICING extracted: /pricing/* and /vehicle-types now go to the Pricing
+#           service, which owns the zones + vehicle_types tables in its own Postgres.
+#           The monolith asks Pricing over HTTP instead of reading those tables.
+#   next    TRIPS (stub only for now; receives no traffic yet)
+#
+# Tests:  docker compose run --rm pricing-test     (Pricing service, black-box)
+#         docker compose run --rm monolith-test    (monolith suite, talks to Pricing)
 #
 # Secrets come from environment variables (.env, never committed).
 # Copy .env.example to .env before the first run.
@@ -28,10 +34,10 @@ services:
     depends_on:
       monolith:
         condition: service_healthy   # don't accept traffic until the monolith is up
+      pricing:
+        condition: service_healthy   # nginx routes /pricing/* and /vehicle-types here
       trips:
-        condition: service_started   # nginx needs these names to exist at start-up
-      payments:
-        condition: service_started
+        condition: service_started   # nginx needs this name to exist at start-up
     mem_limit: 64m
     restart: unless-stopped
 
@@ -44,14 +50,19 @@ services:
       context: ./monolith
       target: runtime             # the slim, non-root stage of its Dockerfile
     environment:
-      # TODO(A): check the monolith's README / src/config for the real variable
-      # names it reads (JWT secret, DB path, port) and list them here.
+      # Variable names come from monolith/src/config.js (the one place it reads env vars).
       JWT_SECRET: ${MONOLITH_JWT_SECRET:?set MONOLITH_JWT_SECRET in .env}
       NODE_ENV: production
+      PORT: "8080"
+      PRICING_URL: http://pricing:3003       # the extracted Pricing service (step 1)
+      PRICING_TIMEOUT_MS: "2000"
     volumes:
       - monolith-data:/app/data   # the SQLite file lives here and survives restarts
     expose:
       - "8080"                    # reachable inside the Docker network only
+    depends_on:
+      pricing:
+        condition: service_healthy   # trips are priced by the Pricing service
     mem_limit: 256m
     restart: unless-stopped
     # healthcheck comes from the monolith's Dockerfile (GET /health)
@@ -95,36 +106,36 @@ services:
     restart: unless-stopped
 
   # ---------------------------------------------------------------------------
-  # PAYMENTS + WALLET SERVICE (seam 2) - new Express service, its own Postgres.
+  # PRICING SERVICE (seam 2, extracted first) - Express, its own Postgres.
+  # Owns zones + vehicle_types. Public: /pricing/quote, /vehicle-types.
+  # Internal (Docker network only, blocked at nginx): /internal/*.
   # ---------------------------------------------------------------------------
-  payments:
-    build: ./services/payments
+  pricing:
+    build:
+      context: ./services/pricing
+      target: runtime
     environment:
-      PORT: "3002"
-      DATABASE_URL: postgres://payments:${PAYMENTS_DB_PASSWORD:?set PAYMENTS_DB_PASSWORD in .env}@payments-db:5432/payments
+      PORT: "3003"
+      DATABASE_URL: postgres://pricing:${PRICING_DB_PASSWORD:?set PRICING_DB_PASSWORD in .env}@pricing-db:5432/pricing
     expose:
-      - "3002"
+      - "3003"
     depends_on:
-      payments-db:
+      pricing-db:
         condition: service_healthy
-    healthcheck:
-      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3002/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
-      interval: 10s
-      timeout: 3s
-      retries: 5
-    mem_limit: 256m
+    # healthcheck comes from services/pricing/Dockerfile (GET /ready = database answers)
+    mem_limit: 192m
     restart: unless-stopped
 
-  payments-db:
+  pricing-db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: payments
-      POSTGRES_USER: payments
-      POSTGRES_PASSWORD: ${PAYMENTS_DB_PASSWORD:?set PAYMENTS_DB_PASSWORD in .env}
+      POSTGRES_DB: pricing
+      POSTGRES_USER: pricing
+      POSTGRES_PASSWORD: ${PRICING_DB_PASSWORD:?set PRICING_DB_PASSWORD in .env}
     volumes:
-      - payments-db-data:/var/lib/postgresql/data
+      - pricing-db-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U payments -d payments"]
+      test: ["CMD-SHELL", "pg_isready -U pricing -d pricing"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -164,9 +175,34 @@ services:
     mem_limit: 384m
     restart: unless-stopped
 
+  # ---------------------------------------------------------------------------
+  # TEST RUNNERS (only start with: docker compose run --rm <name>)
+  # ---------------------------------------------------------------------------
+  pricing-test:
+    profiles: ["test"]
+    build:
+      context: ./services/pricing
+      target: test
+    environment:
+      PRICING_URL: http://pricing:3003
+    depends_on:
+      pricing:
+        condition: service_healthy
+
+  monolith-test:
+    profiles: ["test"]
+    build:
+      context: ./monolith
+      target: test
+    environment:
+      PRICING_URL: http://pricing:3003   # the monolith now prices trips through the service
+    depends_on:
+      pricing:
+        condition: service_healthy
+
   # Area E adds: otel-collector, jaeger, prometheus, grafana
 
 volumes:
   monolith-data:
   trips-db-data:
-  payments-db-data:
+  pricing-db-data:

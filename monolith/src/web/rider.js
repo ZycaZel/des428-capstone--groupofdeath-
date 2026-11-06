@@ -5,6 +5,7 @@
 "use strict";
 
 const express = require("express");
+const asyncHandler = require("../util/asyncHandler");
 const tripsService = require("../modules/trips/service");
 const tripsRepository = require("../modules/trips/repository");
 const biddingService = require("../modules/bidding/service");
@@ -34,7 +35,7 @@ router.get("/", (_req, res) => {
   res.render("home", { title: "Bangkok Ride", vehicleTypes: vehiclesService.list() });
 });
 
-router.post("/web/trips", riderOnly, (req, res) => {
+router.post("/web/trips", riderOnly, asyncHandler(async (req, res) => {
   const input = {
     pickup_addr: req.body.pickup_addr,
     pickup_lat: num(req.body.pickup_lat),
@@ -52,7 +53,7 @@ router.post("/web/trips", riderOnly, (req, res) => {
     input.scheduled_at = req.body.scheduled_at;
   }
   try {
-    const { body } = tripsService.requestTrip(req.auth.sub, input, null, "POST /web/trips");
+    const { body } = await tripsService.requestTrip(req.auth.sub, input, null, "POST /web/trips", req.id);
     return flashRedirect(res, `/my/trips/${body.id}`, {
       type: "success",
       message: `Trip #${body.id} created (${body.status})`,
@@ -60,7 +61,7 @@ router.post("/web/trips", riderOnly, (req, res) => {
   } catch (err) {
     return flashRedirect(res, "/", { type: "error", message: err.message });
   }
-});
+}));
 
 router.get("/my/trips", riderOnly, (req, res) => {
   const page = num(req.query.page) || 1;
