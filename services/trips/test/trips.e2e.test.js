@@ -1,0 +1,313 @@
+// End-to-end tests for the Trips service, against the RUNNING stack (Trips + monolith + Pricing):
+//   docker compose run --rm trips-test
+// Logins come from the monolith (it still owns accounts); trips go to the Trips service.
+// These are the monolith's own trips / bidding / scheduled tests, ported: same requests, same
+// expected answers, plus checks that the money landed in the monolith.
+"use strict";
+
+const { test, before } = require("node:test");
+const assert = require("node:assert/strict");
+const { randomUUID } = require("node:crypto");
+const request = require("supertest");
+
+const trips = request(process.env.TRIPS_URL || "http://localhost:3001");
+const mono = request(process.env.MONOLITH_URL || "http://localhost:8080");
+
+const PASSWORD = "RideHail-2026!";
+const PICKUP = { pickup_addr: "Terminal 21, Sukhumvit", pickup_lat: 13.7367, pickup_lng: 100.5626 };
+const DROPOFF = { dropoff_addr: "Silom Complex", dropoff_lat: 13.7278, dropoff_lng: 100.5341 };
+const auth = (t) => ({ Authorization: `Bearer ${t}` });
+const future = (ms) => new Date(Date.now() + ms).toISOString();
+
+async function rider(name = "Rider") {
+  const email = `r-${randomUUID()}@example.com`;
+  const reg = await mono.post("/riders").send({ email, password: "TestPass123", name });
+  assert.equal(reg.status, 201);
+  const login = await mono.post("/riders/login").send({ email, password: "TestPass123" });
+  return { id: reg.body.id, token: login.body.token };
+}
+
+let adminToken;
+async function driver(name = "Driver", { approved = true } = {}) {
+  const email = `d-${randomUUID()}@example.com`;
+  const reg = await mono.post("/drivers").send({
+    email, password: "TestPass123", name, vehicle_plate: "1AB-2345", vehicle_model: "Toyota Vios",
+  });
+  assert.equal(reg.status, 201);
+  if (approved) {
+    const ok = await mono.post(`/admin/drivers/${reg.body.id}/approve`).set(auth(adminToken));
+    assert.equal(ok.status, 200);
+  }
+  const login = await mono.post("/drivers/login").send({ email, password: "TestPass123" });
+  return { id: reg.body.id, token: login.body.token };
+}
+
+before(async () => {
+  // Tests do not depend on an empty database (every test registers fresh riders and drivers),
+  // so a reset is optional: it only works when Trips runs with ENABLE_TEST_RESET=true.
+  await trips.post("/internal/test/reset");
+  const admin = await mono.post("/admin/login").send({ email: "admin@example.com", password: PASSWORD });
+  adminToken = admin.body.token;
+});
+
+test("trip lifecycle (ported from the monolith's test/trips.test.js)", async (t) => {
+  let riderA, riderB, driverA, driverB, tripT1, tripT3, tripT4;
+
+  await t.test("setup", async () => {
+    riderA = await rider("Rider A");
+    riderB = await rider("Rider B");
+    driverA = await driver("Driver A");
+    driverB = await driver("Driver B");
+  });
+
+  await t.test("GET /trips requires auth", async () => {
+    assert.equal((await trips.get("/trips")).status, 401);
+    assert.equal((await trips.get("/trips").set("Authorization", "Bearer garbage")).status, 401);
+  });
+
+  await t.test("requesting a trip: 201, Location header, ids start at 7001", async () => {
+    // 7001 exactly on a brand-new database; ids are never reused afterwards (other services hold them).
+    const res = await trips.post("/trips").set(auth(riderA.token)).send({ ...PICKUP, ...DROPOFF });
+    assert.equal(res.status, 201);
+    assert.ok(res.body.id >= 7001);
+    assert.equal(res.headers.location, `/trips/${res.body.id}`);
+    assert.equal(res.body.status, "requested");
+    tripT1 = res.body;
+  });
+
+  await t.test("validation: missing dropoff -> 400 with details; malformed JSON -> 400", async () => {
+    const res = await trips.post("/trips").set(auth(riderA.token)).send({ ...PICKUP });
+    assert.equal(res.status, 400);
+    assert.ok(Array.isArray(res.body.details));
+    const bad = await trips.post("/trips").set(auth(riderA.token)).set("Content-Type", "application/json").send('{"pickup_addr": "oops"');
+    assert.equal(bad.status, 400);
+  });
+
+  await t.test("unknown vehicle class -> 400 (Pricing says so)", async () => {
+    const res = await trips.post("/trips").set(auth(riderA.token)).send({ ...PICKUP, ...DROPOFF, vehicle_type: "spaceship" });
+    assert.equal(res.status, 400);
+  });
+
+  await t.test("idempotent request: same Idempotency-Key returns the same trip, no duplicate", async () => {
+    const body = { ...PICKUP, ...DROPOFF, pickup_addr: "Idempotent Pickup" };
+    const first = await trips.post("/trips").set(auth(riderA.token)).set("Idempotency-Key", "req-1").send(body);
+    const replay = await trips.post("/trips").set(auth(riderA.token)).set("Idempotency-Key", "req-1").send(body);
+    assert.equal(first.status, 201);
+    assert.equal(replay.status, 201);
+    assert.equal(replay.body.id, first.body.id);
+    const list = await trips.get("/trips?size=50").set(auth(riderA.token));
+    assert.equal(list.headers["x-total-count"], "2");
+  });
+
+  await t.test("driver accept is a lost-update race: exactly one 200, one 409", async () => {
+    tripT3 = (await trips.post("/trips").set(auth(riderA.token)).send({ ...PICKUP, ...DROPOFF, pickup_addr: "Race" })).body;
+    const [a, b] = await Promise.all([
+      trips.post(`/trips/${tripT3.id}/accept`).set(auth(driverA.token)),
+      trips.post(`/trips/${tripT3.id}/accept`).set(auth(driverB.token)),
+    ]);
+    assert.deepEqual([a.status, b.status].sort(), [200, 409]);
+    const winner = a.status === 200 ? a.body : b.body;
+    const check = await trips.get(`/trips/${tripT3.id}`).set(auth(riderA.token));
+    assert.equal(check.body.status, "matched");
+    assert.equal(check.body.driver_id, winner.driver_id);
+  });
+
+  await t.test("idempotent accept replays; a second driver still gets 409", async () => {
+    const trip = (await trips.post("/trips").set(auth(riderA.token)).send({ ...PICKUP, ...DROPOFF })).body;
+    const first = await trips.post(`/trips/${trip.id}/accept`).set(auth(driverA.token)).set("Idempotency-Key", "acc-1");
+    const replay = await trips.post(`/trips/${trip.id}/accept`).set(auth(driverA.token)).set("Idempotency-Key", "acc-1");
+    assert.equal(first.status, 200);
+    assert.equal(replay.status, 200);
+    assert.equal(replay.body.matched_at, first.body.matched_at);
+    assert.equal((await trips.post(`/trips/${trip.id}/accept`).set(auth(driverB.token))).status, 409);
+    tripT4 = first.body;
+  });
+
+  await t.test("start -> complete: fare charged in the monolith, driver credited, event recorded", async () => {
+    assert.equal((await trips.post(`/trips/${tripT4.id}/start`).set(auth(driverB.token))).status, 403);
+    assert.equal((await trips.post(`/trips/${tripT4.id}/complete`).set(auth(driverA.token))).status, 409);
+    const started = await trips.post(`/trips/${tripT4.id}/start`).set(auth(driverA.token));
+    assert.equal(started.status, 200);
+    assert.equal(started.body.status, "enroute");
+    assert.equal((await trips.post(`/trips/${tripT4.id}/start`).set(auth(driverA.token))).status, 409);
+
+    const before = await mono.get("/drivers/me/earnings").set(auth(driverA.token));
+    const completed = await trips.post(`/trips/${tripT4.id}/complete`).set(auth(driverA.token));
+    assert.equal(completed.status, 200);
+    assert.equal(completed.body.trip.status, "completed");
+    assert.ok(completed.body.trip.fare_cents > 0);
+    assert.equal(completed.body.payment.status, "charged");
+    assert.equal(completed.body.payment.amount_cents, completed.body.trip.fare_cents);
+    const earning = Math.round(completed.body.trip.fare_cents * 0.8);
+    assert.equal(completed.body.driver_earning_cents, earning);
+
+    // the money landed in the monolith
+    const after = await mono.get("/drivers/me/earnings").set(auth(driverA.token));
+    assert.equal(after.body.balance_cents - before.body.balance_cents, earning);
+    const pay = await mono.get(`/payments/${completed.body.payment.id}`).set(auth(riderA.token));
+    assert.equal(pay.status, 200);
+
+    // the lifecycle log lives in the Trips database now
+    const events = await trips.get(`/internal/trips/${tripT4.id}/events`);
+    const done = events.body.find((e) => e.type === "trip.completed");
+    assert.ok(done, "expected a trip.completed event");
+    assert.equal(JSON.parse(done.payload_json).fare_cents, completed.body.trip.fare_cents);
+    tripT4 = completed.body.trip;
+  });
+
+  await t.test("cancel: a requested trip with no charge -> cancelled, nothing refunded", async () => {
+    const trip = (await trips.post("/trips").set(auth(riderA.token)).send({ ...PICKUP, ...DROPOFF })).body;
+    const res = await trips.post(`/trips/${trip.id}/cancel`).set(auth(riderA.token));
+    assert.equal(res.status, 200);
+    assert.equal(res.body.trip.status, "cancelled");
+    assert.equal(res.body.refunded_payment, null);
+  });
+
+  await t.test("cancel: a matched trip that was already charged is refunded to the rider's wallet", async () => {
+    const trip = (await trips.post("/trips").set(auth(riderA.token)).send({ ...PICKUP, ...DROPOFF })).body;
+    assert.equal((await trips.post(`/trips/${trip.id}/accept`).set(auth(driverA.token))).status, 200);
+    // Same trick as the monolith's test: put a charge on the trip before it completes.
+    const charge = await mono.post("/internal/settlements").send({ trip_id: trip.id, rider_id: riderA.id, driver_id: driverA.id, fare_cents: 4321 });
+    assert.equal(charge.status, 201);
+    const walletBefore = await mono.get("/wallet").set(auth(riderA.token));
+
+    const res = await trips.post(`/trips/${trip.id}/cancel`).set(auth(riderA.token));
+    assert.equal(res.status, 200);
+    assert.equal(res.body.trip.status, "cancelled");
+    assert.equal(res.body.refunded_payment.id, charge.body.payment.id);
+    assert.equal(res.body.refunded_payment.status, "refunded");
+    const walletAfter = await mono.get("/wallet").set(auth(riderA.token));
+    assert.equal(walletAfter.body.balance_cents - walletBefore.body.balance_cents, 4321);
+  });
+
+  await t.test("cancel is illegal once a trip is completed -> 409", async () => {
+    assert.equal((await trips.post(`/trips/${tripT4.id}/cancel`).set(auth(riderA.token))).status, 409);
+  });
+
+  await t.test("GET /trips is paginated with X-Total-Count / X-Page", async () => {
+    const page1 = await trips.get("/trips?page=1&size=2").set(auth(riderA.token));
+    assert.equal(page1.status, 200);
+    assert.equal(page1.body.length, 2);
+    assert.equal(page1.headers["x-total-count"], "6");
+    assert.equal(page1.headers["x-page"], "1");
+  });
+
+  await t.test("GET /trips/:id is participant-only", async () => {
+    assert.equal((await trips.get(`/trips/${tripT1.id}`).set(auth(riderB.token))).status, 403);
+    assert.equal((await trips.get(`/trips/${tripT1.id}`).set(auth(driverB.token))).status, 403);
+    assert.equal((await trips.get(`/trips/${tripT1.id}`).set(auth(riderA.token))).status, 200);
+    assert.equal((await trips.get("/trips/999999").set(auth(riderA.token))).status, 404);
+  });
+});
+
+// ---- ported from test/bidding.test.js ----
+
+async function biddingTrip(r, maxFareCents = 20000) {
+  const res = await trips.post("/trips").set(auth(r.token)).send({ ...PICKUP, ...DROPOFF, ride_type: "bidding", max_fare_cents: maxFareCents });
+  assert.equal(res.status, 201);
+  assert.equal(res.body.status, "bidding");
+  assert.equal(res.body.fare_cents, null);
+  return res.body;
+}
+
+test("two concurrent accepts of different bids yield exactly one winner", async () => {
+  const r = await rider();
+  const d1 = await driver("D1");
+  const d2 = await driver("D2");
+  const trip = await biddingTrip(r);
+  const b1 = await trips.post(`/trips/${trip.id}/bids`).set(auth(d1.token)).send({ amount_cents: 15000 });
+  const b2 = await trips.post(`/trips/${trip.id}/bids`).set(auth(d2.token)).send({ amount_cents: 12000 });
+  assert.equal(b1.status, 201);
+  assert.equal(b2.status, 201);
+  const [a, b] = await Promise.all([
+    trips.post(`/trips/${trip.id}/bids/${b1.body.id}/accept`).set(auth(r.token)),
+    trips.post(`/trips/${trip.id}/bids/${b2.body.id}/accept`).set(auth(r.token)),
+  ]);
+  assert.deepEqual([a.status, b.status].sort(), [200, 409]);
+  const check = await trips.get(`/trips/${trip.id}`).set(auth(r.token));
+  assert.equal(check.body.status, "matched");
+  const bids = await trips.get(`/trips/${trip.id}/bids`).set(auth(r.token));
+  const accepted = bids.body.filter((x) => x.status === "accepted");
+  assert.equal(accepted.length, 1);
+  assert.equal(bids.body.filter((x) => x.status === "rejected").length, 1);
+  assert.equal(check.body.fare_cents, accepted[0].amount_cents);
+  assert.equal(check.body.driver_id, accepted[0].driver_id);
+});
+
+test("accept-vs-withdraw on one bid: exactly one side wins", async () => {
+  const r = await rider();
+  const d = await driver();
+  const trip = await biddingTrip(r);
+  const bid = await trips.post(`/trips/${trip.id}/bids`).set(auth(d.token)).send({ amount_cents: 10000 });
+  const [acc, wd] = await Promise.all([
+    trips.post(`/trips/${trip.id}/bids/${bid.body.id}/accept`).set(auth(r.token)),
+    trips.post(`/trips/${trip.id}/bids/${bid.body.id}/withdraw`).set(auth(d.token)),
+  ]);
+  assert.deepEqual([acc.status, wd.status].sort(), [200, 409]);
+});
+
+test("bids: duplicate 409, over max fare 400, unapproved driver 403", async () => {
+  const r = await rider();
+  const d = await driver();
+  const trip = await biddingTrip(r, 10000);
+  assert.equal((await trips.post(`/trips/${trip.id}/bids`).set(auth(d.token)).send({ amount_cents: 9000 })).status, 201);
+  assert.equal((await trips.post(`/trips/${trip.id}/bids`).set(auth(d.token)).send({ amount_cents: 8000 })).status, 409);
+  const d2 = await driver();
+  assert.equal((await trips.post(`/trips/${trip.id}/bids`).set(auth(d2.token)).send({ amount_cents: 10001 })).status, 400);
+  const pending = await driver("Pending", { approved: false });
+  assert.equal((await trips.post(`/trips/${trip.id}/bids`).set(auth(pending.token)).send({ amount_cents: 9000 })).status, 403);
+});
+
+test("an unapproved driver is 403 on accept", async () => {
+  const r = await rider();
+  const pending = await driver("Pending", { approved: false });
+  const trip = (await trips.post("/trips").set(auth(r.token)).send({ ...PICKUP, ...DROPOFF })).body;
+  assert.equal((await trips.post(`/trips/${trip.id}/accept`).set(auth(pending.token))).status, 403);
+});
+
+test("a completed bidding trip charges the winning bid", async () => {
+  const r = await rider();
+  const d = await driver();
+  const trip = await biddingTrip(r);
+  const bid = await trips.post(`/trips/${trip.id}/bids`).set(auth(d.token)).send({ amount_cents: 11111 });
+  assert.equal((await trips.post(`/trips/${trip.id}/bids/${bid.body.id}/accept`).set(auth(r.token))).status, 200);
+  await trips.post(`/trips/${trip.id}/start`).set(auth(d.token));
+  const done = await trips.post(`/trips/${trip.id}/complete`).set(auth(d.token));
+  assert.equal(done.status, 200);
+  assert.equal(done.body.payment.amount_cents, 11111);
+});
+
+// ---- ported from test/scheduled.test.js ----
+
+test("scheduled rides: wait, manual dispatch, sweeper, past time rejected", async () => {
+  const r = await rider();
+  const d = await driver();
+
+  const s1 = await trips.post("/trips").set(auth(r.token)).send({ ...PICKUP, ...DROPOFF, scheduled_at: future(3600_000) });
+  assert.equal(s1.status, 201);
+  assert.equal(s1.body.status, "scheduled");
+  assert.equal((await trips.post(`/trips/${s1.body.id}/accept`).set(auth(d.token))).status, 409);
+
+  const dispatched = await trips.post(`/trips/${s1.body.id}/dispatch`).set(auth(r.token));
+  assert.equal(dispatched.status, 200);
+  assert.equal(dispatched.body.status, "requested");
+  assert.equal((await trips.post(`/trips/${s1.body.id}/dispatch`).set(auth(r.token))).status, 409);
+  assert.equal((await trips.post(`/trips/${s1.body.id}/accept`).set(auth(d.token))).status, 200);
+
+  const s2 = await trips.post("/trips").set(auth(r.token)).send({ ...PICKUP, ...DROPOFF, scheduled_at: future(3600_000) });
+  assert.equal((await trips.post("/internal/scheduler/run").send({ now: new Date().toISOString() })).body.dispatched, 0);
+  const swept = await trips.post("/internal/scheduler/run").send({ now: future(2 * 3600_000) });
+  assert.ok(swept.body.dispatched >= 1);
+  assert.equal((await trips.get(`/trips/${s2.body.id}`).set(auth(r.token))).body.status, "requested");
+
+  const past = await trips.post("/trips").set(auth(r.token)).send({ ...PICKUP, ...DROPOFF, scheduled_at: new Date(Date.now() - 1000).toISOString() });
+  assert.equal(past.status, 400);
+});
+
+// ---- the boundary itself ----
+
+test("responses carry the X-Request-Id they were given", async () => {
+  const r = await rider();
+  const res = await trips.get("/trips").set(auth(r.token)).set("X-Request-Id", "trace-trips-1");
+  assert.equal(res.headers["x-request-id"], "trace-trips-1");
+});

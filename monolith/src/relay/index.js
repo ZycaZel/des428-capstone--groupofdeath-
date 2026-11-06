@@ -12,8 +12,6 @@ const { getDb } = require("../db");
 const config = require("../config");
 const logger = require("../logger");
 const eventsRepo = require("../db/events");
-const tripsRepository = require("../modules/trips/repository");
-const { insertEvent: insertOutboxEvent } = require("../db/events");
 const { dispatchEvent } = require("./dispatch");
 
 function nowIso() {
@@ -39,41 +37,13 @@ function runRelayOnce(batchSize = 100) {
   return processed;
 }
 
-// Scheduled dispatch: flip due scheduled trips to 'requested', emitting the lifecycle event on the
-// precursor and a working-outbox event so the relay notifies the rider. Conditional UPDATE, so a
-// trip already dispatched manually is a clean no-op. Returns the number dispatched.
-function dispatchDueScheduledTrips(now = nowIso()) {
-  const due = tripsRepository.listDueScheduled(now);
-  let dispatched = 0;
-  for (const trip of due) {
-    const done = getDb()
-      .transaction(() => {
-        const changes = tripsRepository.dispatchScheduledAtomic(trip.id);
-        if (changes === 0) return false;
-        tripsRepository.insertEvent(trip.id, "trip.requested", {
-          trip_id: trip.id,
-          dispatched: true,
-          via: "scheduler",
-        });
-        insertOutboxEvent("trip.dispatched", "trip", trip.id, {
-          rider_id: trip.rider_id,
-          trip_id: trip.id,
-        });
-        return true;
-      })
-      .immediate();
-    if (done) dispatched += 1;
-  }
-  return dispatched;
-}
-
+// (The scheduled-trip sweeper that used to live here moved to the Trips service with the trips.)
 let timer = null;
 
 function startRelay() {
   if (timer) return timer;
   timer = setInterval(() => {
     try {
-      dispatchDueScheduledTrips();
       runRelayOnce();
     } catch (err) {
       logger.error({ err }, "relay tick failed");
@@ -92,4 +62,4 @@ function stopRelay() {
   }
 }
 
-module.exports = { runRelayOnce, dispatchDueScheduledTrips, startRelay, stopRelay };
+module.exports = { runRelayOnce, startRelay, stopRelay };

@@ -9,8 +9,7 @@ const repository = require("./repository");
 const driversService = require("../drivers/service");
 const driversRepository = require("../drivers/repository");
 const withdrawalsService = require("../withdrawals/service");
-const tripsRepository = require("../trips/repository");
-const tripsService = require("../trips/service");
+const tripsClient = require("../../clients/trips"); // trips live in the Trips service now
 const { signToken } = require("../../middleware/auth");
 const { UnauthorizedError } = require("../../middleware/error");
 
@@ -43,11 +42,8 @@ function rejectDriver(driverId) {
   return driversService.reject(driverId);
 }
 
-function listTrips({ page, size }) {
-  const offset = (page - 1) * size;
-  const rows = tripsRepository.listAll({ limit: size, offset });
-  const total = tripsRepository.countAll();
-  return { items: rows.map(tripsService.toPublicTrip), total, page, size };
+function listTrips({ page, size }, requestId) {
+  return tripsClient.listAllTrips({ page, size }, requestId);
 }
 
 function listWithdrawals(status, pagination) {

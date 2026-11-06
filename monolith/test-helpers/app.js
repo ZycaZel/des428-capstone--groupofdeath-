@@ -5,6 +5,11 @@
 
 process.env.NODE_ENV = process.env.NODE_ENV || "test";
 
+// Trips is its own service now; the monolith's own tests talk to a tiny fake of it (see fakeTrips.js).
+// Must be set BEFORE src/config is first loaded.
+const fakeTrips = require("./fakeTrips");
+process.env.TRIPS_URL = process.env.TRIPS_URL || fakeTrips.url;
+
 const { bootstrapDb } = require("../src/db/bootstrap");
 const { buildApp } = require("../src/app");
 
@@ -13,4 +18,4 @@ function freshApp() {
   return buildApp();
 }
 
-module.exports = { freshApp };
+module.exports = { freshApp, fakeTrips };

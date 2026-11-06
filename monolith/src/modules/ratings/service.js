@@ -6,7 +6,7 @@
 
 const { getDb } = require("../../db");
 const repository = require("./repository");
-const tripsRepository = require("../trips/repository");
+const tripsClient = require("../../clients/trips"); // trips live in the Trips service now
 const driversRepository = require("../drivers/repository");
 const accountsRepository = require("../accounts/repository");
 const { insertEvent } = require("../../db/events");
@@ -26,8 +26,8 @@ function toPublicRating(row) {
 }
 
 // Rider -> driver review.
-function rateTrip(tripId, riderId, { stars, comment }) {
-  const trip = tripsRepository.findById(tripId);
+async function rateTrip(tripId, riderId, { stars, comment }, requestId) {
+  const trip = await tripsClient.findTrip(tripId, requestId);
   if (!trip) throw new NotFoundError(`trip ${tripId} not found`);
   if (trip.rider_id !== riderId) throw new ForbiddenError("you are not the rider on this trip");
   if (trip.status !== "completed") {
@@ -60,8 +60,8 @@ function rateTrip(tripId, riderId, { stars, comment }) {
 }
 
 // Driver -> rider review.
-function rateTripByDriver(tripId, driverId, { stars, comment }) {
-  const trip = tripsRepository.findById(tripId);
+async function rateTripByDriver(tripId, driverId, { stars, comment }, requestId) {
+  const trip = await tripsClient.findTrip(tripId, requestId);
   if (!trip) throw new NotFoundError(`trip ${tripId} not found`);
   if (trip.driver_id !== driverId) throw new ForbiddenError("you are not the driver on this trip");
   if (trip.status !== "completed") {

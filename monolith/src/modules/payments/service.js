@@ -57,7 +57,8 @@ function refundForTrip(tripId) {
   return repository.findById(payment.id);
 }
 
-function getPayment(paymentId, auth, tripsRepository) {
+// findTrip: async (tripId) => trip | null  (the Trips service, injected by the route)
+async function getPayment(paymentId, auth, findTrip) {
   const payment = repository.findById(paymentId);
   if (!payment) throw new NotFoundError(`payment ${paymentId} not found`);
 
@@ -65,7 +66,7 @@ function getPayment(paymentId, auth, tripsRepository) {
     return toPublicPayment(payment);
   }
   if (auth.role === "driver") {
-    const trip = tripsRepository.findById(payment.trip_id);
+    const trip = await findTrip(payment.trip_id);
     if (trip && trip.driver_id === auth.sub) {
       return toPublicPayment(payment);
     }

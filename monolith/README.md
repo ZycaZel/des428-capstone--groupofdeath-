@@ -1,3 +1,9 @@
+> **In this capstone repo** this monolith is no longer the whole system. **Pricing** (`services/pricing`)
+> and **Trips + bidding + scheduled rides** (`services/trips`) have been extracted into their own
+> services with their own databases, behind nginx (`gateway/nginx.conf`). Run everything from the
+> repo root with `docker compose up --build`; this folder's own `docker-compose.yml` is the original,
+> untouched single-container setup. The sections below describe the ORIGINAL monolith.
+
 # Bangkok Ride
 
 A production-grade ride-hailing **monolith**: Express + SQLite, six bounded contexts, one

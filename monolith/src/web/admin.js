@@ -5,6 +5,7 @@
 "use strict";
 
 const express = require("express");
+const asyncHandler = require("../util/asyncHandler");
 const adminService = require("../modules/admin/service");
 const { requireActor } = require("./helpers");
 
@@ -26,11 +27,11 @@ router.get("/admin", adminOnly, (req, res) => {
   });
 });
 
-router.get("/admin/all-trips", adminOnly, (req, res) => {
+router.get("/admin/all-trips", adminOnly, asyncHandler(async (req, res) => {
   const page = Number(req.query.page) || 1;
-  const { items, total } = adminService.listTrips({ page, size: 50 });
+  const { items, total } = await adminService.listTrips({ page, size: 50 }, req.id);
   res.render("admin_trips", { title: "All trips", trips: items, total });
-});
+}));
 
 router.get("/admin/withdrawals", adminOnly, (req, res) => {
   const pending = adminService.listWithdrawals("pending", { page: 1, size: 100 });

@@ -2,9 +2,9 @@
 // real bcrypt hashes (not the same ciphertext each boot, since bcrypt salts randomly — but the
 // plaintext passwords below are stable, so the smoke/test suite can always log in with them).
 //
-// Determinism preserved from the original build: three riders, three drivers, and the trips
-// AUTOINCREMENT sequence primed to firstTripId - 1 so the first requested trip is always 7001.
-// Enrichment additions: vehicle types, required document catalog, cancellation reasons, one admin,
+// Determinism preserved from the original build: three riders, three drivers. (Trips, their 7001
+// first id and the cancellation reasons now belong to the Trips service, which seeds its own.)
+// Enrichment additions: required document catalog, one admin,
 // and — so the smoke test and UI work out of the box — seeded drivers arrive pre-approved with a
 // vehicle class and two approved documents each. No wallet rows are seeded: an empty ledger means
 // balance 0, so the reconciliation invariant (last balance_after == SUM(±amount)) holds trivially.
@@ -25,14 +25,6 @@ const DOCUMENTS = [
   { slug: "vehicle_registration", name: "Vehicle Registration", isRequired: 1 },
 ];
 
-const CANCELLATION_REASONS = [
-  { slug: "changed_mind", label: "Changed my mind", appliesTo: "rider", phase: "before_start" },
-  { slug: "driver_too_far", label: "Driver too far away", appliesTo: "rider", phase: "before_start" },
-  { slug: "long_wait", label: "Waited too long", appliesTo: "rider", phase: "before_start" },
-  { slug: "rider_no_show", label: "Rider did not show up", appliesTo: "driver", phase: "after_start" },
-  { slug: "vehicle_issue", label: "Vehicle problem", appliesTo: "driver", phase: "any" },
-];
-
 function seed(db) {
   // Zones and vehicle types are no longer seeded here: they live in the Pricing service, which
   // seeds them with FIXED ids. Seeded drivers reference those ids, so this map must match
@@ -50,16 +42,6 @@ function seed(db) {
     }
   });
   insertAllDocuments();
-
-  const insertReason = db.prepare(
-    "INSERT INTO cancellation_reasons (slug, label, applies_to, phase) VALUES (?, ?, ?, ?)"
-  );
-  const insertAllReasons = db.transaction(() => {
-    for (const r of CANCELLATION_REASONS) {
-      insertReason.run(r.slug, r.label, r.appliesTo, r.phase);
-    }
-  });
-  insertAllReasons();
 
   const insertAdmin = db.prepare(
     "INSERT INTO admins (email, password_hash, name) VALUES (?, ?, ?)"
@@ -81,10 +63,6 @@ function seed(db) {
   const insertDriverDocument = db.prepare(
     "INSERT INTO driver_documents (driver_id, document_id, reference, status) VALUES (?, ?, ?, 'approved')"
   );
-  const primeTripSequence = db.prepare(
-    "INSERT OR REPLACE INTO sqlite_sequence (name, seq) VALUES ('trips', ?)"
-  );
-
   const seedRidersAndDrivers = db.transaction(() => {
     const riderIds = [
       insertRider.run("nong@example.com", hash(SEED_PASSWORD), "Nong Napat", "+66-81-000-0001")
@@ -123,10 +101,6 @@ function seed(db) {
       insertDriverDocument.run(driverId, documentIdBySlug.drivers_license, `${d.plate}-LICENSE`);
       insertDriverDocument.run(driverId, documentIdBySlug.vehicle_registration, `${d.plate}-REG`);
     }
-
-    // Prime AUTOINCREMENT so the first trip requested against a fresh boot always gets
-    // config.firstTripId — a deterministic id, deterministic seed, deterministic docker boot.
-    primeTripSequence.run(config.firstTripId - 1);
   });
   seedRidersAndDrivers();
 
