@@ -1,12 +1,19 @@
-// Vehicle types: the fare-multiplier catalog a rider chooses from. resolveBySlug is the one every
-// other module (pricing quote, trip request, driver register) calls to turn a client-supplied
-// slug into a real row — an unknown slug is a clean 400, never a silent default.
+// Vehicle types: the fare-multiplier catalog a rider chooses from.
+//
+// The catalog now LIVES IN THE PRICING SERVICE (services/pricing, its own database). This module
+// keeps the same functions as before so its many synchronous callers (driver registration and
+// profile, trip listing, web pages) did not have to change, but it reads from the in-memory copy
+// that src/clients/pricing.js loads from Pricing and refreshes in the background.
 "use strict";
 
-const repository = require("./repository");
+const pricingClient = require("../../clients/pricing");
 const { BadRequestError } = require("../../middleware/error");
 
 const DEFAULT_SLUG = "economy";
+
+function rows() {
+  return pricingClient.cachedCatalog().vehicle_types;
+}
 
 function toPublic(row) {
   return {
@@ -19,14 +26,13 @@ function toPublic(row) {
 }
 
 function list() {
-  return repository.listAll().map(toPublic);
+  return rows().map(toPublic);
 }
 
-// Resolves a slug (defaulting to economy when omitted) to a full row. Throws 400 on an unknown
-// slug so a typo never silently prices as economy.
+// Unknown slug -> 400, never a silent default (same rule as before).
 function resolveBySlug(slug) {
   const wanted = slug || DEFAULT_SLUG;
-  const row = repository.findBySlug(wanted);
+  const row = rows().find((r) => r.slug === wanted);
   if (!row) {
     throw new BadRequestError(`unknown vehicle_type "${wanted}"`);
   }
@@ -34,7 +40,7 @@ function resolveBySlug(slug) {
 }
 
 function getById(id) {
-  return repository.findById(id);
+  return rows().find((r) => r.id === id);
 }
 
 module.exports = { list, resolveBySlug, getById, toPublic, DEFAULT_SLUG };

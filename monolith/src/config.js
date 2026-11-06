@@ -35,13 +35,12 @@ const config = Object.freeze({
   // httpOnly cookie the EJS UI stores its JWT in. The JSON API is unaffected — it still uses
   // Authorization: Bearer. authenticate() reads Bearer first, this cookie second.
   cookieName: process.env.COOKIE_NAME || "ride_token",
-  pricing: {
-    baseFareCents: 3500,
-    perKmCents: 900,
-    perMinuteCents: 200,
-    // Average moving speed used to estimate minutes-in-transit from distance for a quote.
-    avgSpeedKmh: 25,
-  },
+  // Pricing is no longer a module in this process: it is its own service (services/pricing),
+  // reached over HTTP. These say where it is and how long we wait for it.
+  pricingUrl: process.env.PRICING_URL || "http://localhost:3003",
+  pricingTimeoutMs: parseInt(process.env.PRICING_TIMEOUT_MS, 10) || 2000,
+  // The vehicle-class + zone catalog is tiny reference data; we cache it and refresh it this often.
+  catalogRefreshMs: parseInt(process.env.CATALOG_REFRESH_MS, 10) || 60_000,
 });
 
 module.exports = config;

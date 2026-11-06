@@ -18,13 +18,12 @@ const logger = require("./logger");
 const { requestId } = require("./middleware/requestId");
 const { notFound, errorHandler } = require("./middleware/error");
 const { getDb } = require("./db");
+const pricingClient = require("./clients/pricing");
 const { viewActor, flash, attachUnread } = require("./web/helpers");
 
 // JSON API routers (the original six contexts + the enrichment modules).
 const accountsRoutes = require("./modules/accounts/routes");
 const driversRoutes = require("./modules/drivers/routes");
-const pricingRoutes = require("./modules/pricing/routes");
-const vehiclesRoutes = require("./modules/vehicles/routes");
 const tripsRoutes = require("./modules/trips/routes");
 const biddingRoutes = require("./modules/bidding/routes");
 const paymentsRoutes = require("./modules/payments/routes");
@@ -105,10 +104,17 @@ function buildApp() {
   });
 
   // JSON API.
+  // /pricing/quote and /vehicle-types moved to the Pricing service (nginx routes them there).
+  // The vehicle-class catalog many pages still read is cached from Pricing: try to load it before
+  // any route runs (instant once loaded; refreshed in the background). If Pricing is down we carry
+  // on anyway: only the routes that really need the catalog fail (503), so login, wallet,
+  // withdrawals and the rest keep working. That containment is the point of the seam.
+  app.use((req, _res, next) => {
+    pricingClient.ensureCatalog().then(() => next(), () => next());
+  });
+
   app.use(accountsRoutes);
   app.use(driversRoutes);
-  app.use(pricingRoutes);
-  app.use(vehiclesRoutes);
   app.use(tripsRoutes);
   app.use(biddingRoutes);
   app.use(paymentsRoutes);

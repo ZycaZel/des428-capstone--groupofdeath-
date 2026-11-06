@@ -12,7 +12,6 @@
 
 const bcrypt = require("bcryptjs");
 const config = require("../config");
-const { ZONES } = require("../modules/pricing/zones");
 
 const SEED_PASSWORD = "RideHail-2026!";
 const ADMIN_EMAIL = "admin@example.com";
@@ -20,12 +19,6 @@ const ADMIN_EMAIL = "admin@example.com";
 function hash(password) {
   return bcrypt.hashSync(password, config.bcryptRounds);
 }
-
-const VEHICLE_TYPES = [
-  { slug: "economy", name: "Economy", fareMultiplier: 1.0, maxSeats: 4, sortOrder: 1 },
-  { slug: "premium", name: "Premium", fareMultiplier: 1.6, maxSeats: 4, sortOrder: 2 },
-  { slug: "xl", name: "XL", fareMultiplier: 2.0, maxSeats: 6, sortOrder: 3 },
-];
 
 const DOCUMENTS = [
   { slug: "drivers_license", name: "Driver's License", isRequired: 1 },
@@ -41,27 +34,10 @@ const CANCELLATION_REASONS = [
 ];
 
 function seed(db) {
-  const insertZone = db.prepare("INSERT INTO zones (name, surge_multiplier) VALUES (?, ?)");
-  const zoneIdByName = {};
-  const insertAllZones = db.transaction(() => {
-    for (const zone of ZONES) {
-      const info = insertZone.run(zone.name, zone.surgeMultiplier);
-      zoneIdByName[zone.name] = info.lastInsertRowid;
-    }
-  });
-  insertAllZones();
-
-  const insertVehicleType = db.prepare(
-    "INSERT INTO vehicle_types (slug, name, fare_multiplier, max_seats, sort_order) VALUES (?, ?, ?, ?, ?)"
-  );
-  const vehicleTypeIdBySlug = {};
-  const insertAllVehicleTypes = db.transaction(() => {
-    for (const vt of VEHICLE_TYPES) {
-      const info = insertVehicleType.run(vt.slug, vt.name, vt.fareMultiplier, vt.maxSeats, vt.sortOrder);
-      vehicleTypeIdBySlug[vt.slug] = info.lastInsertRowid;
-    }
-  });
-  insertAllVehicleTypes();
+  // Zones and vehicle types are no longer seeded here: they live in the Pricing service, which
+  // seeds them with FIXED ids. Seeded drivers reference those ids, so this map must match
+  // services/pricing/src/db.js (a cross-service contract, also checked by its tests).
+  const vehicleTypeIdBySlug = { economy: 1, premium: 2, xl: 3 };
 
   const insertDocument = db.prepare(
     "INSERT INTO documents (slug, name, is_required) VALUES (?, ?, ?)"
@@ -154,7 +130,7 @@ function seed(db) {
   });
   seedRidersAndDrivers();
 
-  return { zoneIdByName, vehicleTypeIdBySlug, documentIdBySlug };
+  return { vehicleTypeIdBySlug, documentIdBySlug };
 }
 
 module.exports = { seed, SEED_PASSWORD, ADMIN_EMAIL };
