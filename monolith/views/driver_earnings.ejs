@@ -1,0 +1,63 @@
+<%- include("partials/head") %>
+<%- include("partials/nav") %>
+<main class="container">
+  <%- include("partials/flash") %>
+  <h1>Earnings</h1>
+
+  <div class="grid cols-2">
+    <div class="card">
+      <p class="muted small">Available balance (ledger sum)</p>
+      <p class="balance">฿<%= (wallet.balance_cents / 100).toFixed(2) %></p>
+      <form method="post" action="/driver/withdrawals">
+        <label for="amount">Withdraw (฿)</label>
+        <input id="amount" name="amount" value="50" />
+        <div class="actions"><button type="submit">Request withdrawal</button></div>
+      </form>
+      <p class="hint">A withdrawal debits your ledger immediately (a hold). Admin reject appends a
+        compensating reversal credit.</p>
+    </div>
+    <div class="card">
+      <h2>Withdrawals</h2>
+      <% if (!withdrawals.length) { %>
+        <p class="empty">No withdrawals yet.</p>
+      <% } else { %>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>#</th><th>Amount</th><th>Status</th></tr></thead>
+            <tbody>
+              <% withdrawals.forEach(function (w) { %>
+                <tr><td><%= w.id %></td><td>฿<%= (w.amount_cents / 100).toFixed(2) %></td><td><span class="badge status-<%= w.status %>"><%= w.status %></span></td></tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Ledger</h2>
+    <% if (!wallet.entries.length) { %>
+      <p class="empty">No earnings yet. Complete a trip to get paid.</p>
+    <% } else { %>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Direction</th><th>Reason</th><th>Amount</th><th>Balance after</th><th>Ref</th></tr></thead>
+          <tbody>
+            <% wallet.entries.forEach(function (e) { %>
+              <tr>
+                <td><%= e.id %></td>
+                <td><%= e.direction %></td>
+                <td><%= e.reason %></td>
+                <td><%= e.direction === "credit" ? "+" : "−" %>฿<%= (e.amount_cents / 100).toFixed(2) %></td>
+                <td>฿<%= (e.balance_after / 100).toFixed(2) %></td>
+                <td class="muted small"><%= e.ref_type || "" %><%= e.ref_id ? " #" + e.ref_id : "" %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </div>
+</main>
+<%- include("partials/footer") %>

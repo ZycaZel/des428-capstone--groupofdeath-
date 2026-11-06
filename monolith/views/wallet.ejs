@@ -1,0 +1,51 @@
+<%- include("partials/head") %>
+<%- include("partials/nav") %>
+<main class="container">
+  <%- include("partials/flash") %>
+  <h1>My wallet</h1>
+
+  <div class="grid cols-2">
+    <div class="card">
+      <p class="muted small">Balance (derived from the ledger — there is no balance column)</p>
+      <p class="balance">฿<%= (wallet.balance_cents / 100).toFixed(2) %></p>
+      <form method="post" action="/my/wallet/topup">
+        <label for="amount">Top up (฿)</label>
+        <input id="amount" name="amount" value="200" />
+        <div class="actions"><button type="submit">Top up</button></div>
+      </form>
+    </div>
+    <div class="card">
+      <h2>How this works</h2>
+      <p class="muted small">Every credit and debit is an append-only row in <code>wallet_ledger</code>.
+        The balance above is <code>SUM(±amount)</code>; each row also caches a running
+        <code>balance_after</code>. There is no separate mutable balance to drift out of sync — the
+        dual-write hazard is structurally impossible.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Ledger</h2>
+    <% if (!wallet.entries.length) { %>
+      <p class="empty">No entries yet. Top up to get started.</p>
+    <% } else { %>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Direction</th><th>Reason</th><th>Amount</th><th>Balance after</th><th>Ref</th></tr></thead>
+          <tbody>
+            <% wallet.entries.forEach(function (e) { %>
+              <tr>
+                <td><%= e.id %></td>
+                <td><%= e.direction %></td>
+                <td><%= e.reason %></td>
+                <td><%= e.direction === "credit" ? "+" : "−" %>฿<%= (e.amount_cents / 100).toFixed(2) %></td>
+                <td>฿<%= (e.balance_after / 100).toFixed(2) %></td>
+                <td class="muted small"><%= e.ref_type || "" %><%= e.ref_id ? " #" + e.ref_id : "" %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </div>
+</main>
+<%- include("partials/footer") %>

@@ -1,0 +1,23 @@
+<%- include("partials/head") %>
+<%- include("partials/nav") %>
+<main class="container">
+  <%- include("partials/flash") %>
+  <h1>Rider sign in</h1>
+  <div class="card grid cols-2">
+    <form method="post" action="/login">
+      <input type="hidden" name="next" value="<%= typeof next !== 'undefined' ? next : '/my/trips' %>" />
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" value="nong@example.com" required />
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" value="RideHail-2026!" required />
+      <div class="actions"><button type="submit">Sign in</button></div>
+    </form>
+    <div>
+      <h2>New here?</h2>
+      <p class="muted">Create a rider account to request rides, top up a wallet, and rate drivers.</p>
+      <a class="btn btn-secondary" href="/register">Create rider account</a>
+      <p class="hint">Seeded riders (password <code>RideHail-2026!</code>): nong@, somchai@, aom@example.com</p>
+    </div>
+  </div>
+</main>
+<%- include("partials/footer") %>

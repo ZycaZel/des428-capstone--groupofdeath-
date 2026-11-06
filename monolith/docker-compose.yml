@@ -1,0 +1,25 @@
+services:
+  ride:
+    build:
+      context: .
+      target: runtime
+    ports:
+      - "8080:8080"
+    environment:
+      - PORT=8080
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:8080/health', r => process.exit(r.statusCode===200?0:1)).on('error', () => process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      start_period: 10s
+      retries: 3
+
+  # docker compose run --rm test
+  # Boots its own in-process app against an in-memory database (see test-helpers/app.js), so it
+  # does not need `ride` running — no depends_on.
+  test:
+    profiles: ["test"]
+    build:
+      context: .
+      target: test
+    command: ["npm", "test"]

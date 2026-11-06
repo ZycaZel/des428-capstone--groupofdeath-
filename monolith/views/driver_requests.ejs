@@ -1,0 +1,47 @@
+<%- include("partials/head") %>
+<%- include("partials/nav") %>
+<main class="container">
+  <%- include("partials/flash") %>
+  <h1>Available work</h1>
+  <% const approved = driver.approval_status === "approved"; %>
+  <% if (!approved) { %>
+    <div class="flash flash-error">You are <strong><%= driver.approval_status %></strong>. Actions
+      are disabled until an admin approves you. <a href="/driver/documents">Upload documents →</a></div>
+  <% } %>
+
+  <% if (!trips.length) { %>
+    <div class="card empty">No open trips right now.</div>
+  <% } else { %>
+    <% trips.forEach(function (t) { %>
+      <div class="card">
+        <div class="row">
+          <div>
+            <strong>#<%= t.id %></strong> <span class="badge status-<%= t.status %>"><%= t.status %></span>
+            <div class="muted small"><%= t.pickup_addr %> → <%= t.dropoff_addr %> · <%= t.distance_km.toFixed(1) %> km · vehicle type <%= t.vehicle_type_id %></div>
+          </div>
+        </div>
+        <% if (t.ride_type === "instant") { %>
+          <div class="actions">
+            <% if (approved) { %>
+              <form class="inline-form" method="post" action="/driver/trips/<%= t.id %>/accept"><button type="submit">Accept</button></form>
+            <% } else { %>
+              <span class="muted">Awaiting approval</span>
+            <% } %>
+          </div>
+        <% } else { %>
+          <p class="muted small">Bidding — rider's cap is ฿<%= (t.max_fare_cents / 100).toFixed(2) %></p>
+          <% if (approved) { %>
+            <form method="post" action="/driver/trips/<%= t.id %>/bid" class="row">
+              <div><label>Your bid (฿)</label><input name="amount" value="<%= (t.max_fare_cents / 100).toFixed(0) %>" /></div>
+              <div><label>Note (optional)</label><input name="note" /></div>
+              <div class="actions"><button type="submit">Place bid</button></div>
+            </form>
+          <% } else { %>
+            <span class="muted">Awaiting approval</span>
+          <% } %>
+        <% } %>
+      </div>
+    <% }); %>
+  <% } %>
+</main>
+<%- include("partials/footer") %>

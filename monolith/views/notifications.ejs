@@ -1,0 +1,30 @@
+<%- include("partials/head") %>
+<%- include("partials/nav") %>
+<main class="container">
+  <%- include("partials/flash") %>
+  <h1>Notifications <% if (unread) { %><span class="badge-count"><%= unread %></span><% } %></h1>
+  <p class="muted small">These are written by the outbox relay when it processes events
+    (<code>bid.accepted</code>, <code>review.created</code>, <code>trip.completed</code>, …).</p>
+
+  <% if (!notifications.length) { %>
+    <div class="card empty">No notifications yet.</div>
+  <% } else { %>
+    <% notifications.forEach(function (n) { %>
+      <div class="card">
+        <div class="row">
+          <div>
+            <strong><%= n.title %></strong> <% if (!n.read_at) { %><span class="badge status-requested">new</span><% } %>
+            <div class="muted small"><%= n.body %></div>
+            <div class="muted small"><%= n.created_at %></div>
+          </div>
+          <% if (!n.read_at) { %>
+            <div class="actions">
+              <form class="inline-form" method="post" action="/web/notifications/<%= n.id %>/read"><button class="btn-secondary btn-sm" type="submit">Mark read</button></form>
+            </div>
+          <% } %>
+        </div>
+      </div>
+    <% }); %>
+  <% } %>
+</main>
+<%- include("partials/footer") %>

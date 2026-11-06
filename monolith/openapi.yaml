@@ -1,0 +1,1044 @@
+openapi: 3.0.3
+info:
+  title: Bangkok Ride API
+  description: >
+    A ride-hailing monolith — now a self-contained platform — behind one Express process and one
+    SQLite database. Written as a DES428 case study: the system a student inherits, then migrates
+    toward microservices one context at a time. This document describes the JSON API only; the same
+    process also serves a server-rendered EJS UI under /, /my/*, /driver/*, and /admin/* (page
+    routes, not part of the JSON contract). Browser clients authenticate with the same JWT carried
+    in an httpOnly `ride_token` cookie; API clients use Authorization: Bearer.
+  version: "1.1.0"
+servers:
+  - url: http://localhost:8080
+
+tags:
+  - name: Ops
+  - name: Accounts
+  - name: Drivers
+  - name: Pricing
+  - name: VehicleTypes
+  - name: Trips
+  - name: Bidding
+  - name: Payments
+  - name: Wallet
+  - name: Withdrawals
+  - name: Onboarding
+  - name: Admin
+  - name: Ratings
+  - name: Notifications
+
+security: []
+
+paths:
+  /health:
+    get:
+      tags: [Ops]
+      summary: Liveness probe. Never touches the database.
+      security: []
+      responses:
+        "200":
+          description: Process is up.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { status: { type: string, example: ok } }
+
+  /ready:
+    get:
+      tags: [Ops]
+      summary: Readiness probe. Runs a trivial query against SQLite.
+      security: []
+      responses:
+        "200":
+          description: Database reachable.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { status: { type: string, example: ok } }
+        "503":
+          description: Database unreachable.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /riders:
+    post:
+      tags: [Accounts]
+      summary: Register a rider.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RiderRegistration" }
+      responses:
+        "201":
+          description: Rider created.
+          headers:
+            Location: { schema: { type: string }, description: "/riders/{id}" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rider" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /riders/login:
+    post:
+      tags: [Accounts]
+      summary: Log in as a rider.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Login" }
+      responses:
+        "200":
+          description: Bearer token issued.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /riders/me:
+    get:
+      tags: [Accounts]
+      summary: Current rider's profile.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rider" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /riders/me/addresses:
+    get:
+      tags: [Accounts]
+      summary: List the current rider's saved addresses.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Address" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [Accounts]
+      summary: Save a new address.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AddressInput" }
+      responses:
+        "201":
+          description: Address saved.
+          headers: { Location: { schema: { type: string } } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Address" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /drivers:
+    post:
+      tags: [Drivers]
+      summary: Register a driver.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DriverRegistration" }
+      responses:
+        "201":
+          description: Driver created.
+          headers: { Location: { schema: { type: string }, description: "/drivers/{id}" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Driver" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /drivers/login:
+    post:
+      tags: [Drivers]
+      summary: Log in as a driver.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Login" }
+      responses:
+        "200":
+          description: Bearer token issued.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /drivers/me:
+    get:
+      tags: [Drivers]
+      summary: Current driver's profile.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Driver" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /drivers/me/status:
+    patch:
+      tags: [Drivers]
+      summary: Go online or offline.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [online, offline] }
+      responses:
+        "200":
+          description: Updated driver.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Driver" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /drivers/me/location:
+    patch:
+      tags: [Drivers]
+      summary: Update current location.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lat, lng]
+              properties:
+                lat: { type: number, minimum: -90, maximum: 90 }
+                lng: { type: number, minimum: -180, maximum: 180 }
+      responses:
+        "200":
+          description: Updated driver.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Driver" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /drivers/{id}/ratings:
+    get:
+      tags: [Ratings]
+      summary: A driver's public rating history (paginated).
+      security: []
+      parameters:
+        - { $ref: "#/components/parameters/DriverId" }
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/Size" }
+      responses:
+        "200":
+          description: OK
+          headers:
+            X-Total-Count: { schema: { type: integer } }
+            X-Page: { schema: { type: integer } }
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Rating" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /pricing/quote:
+    get:
+      tags: [Pricing]
+      summary: Fare quote for a pickup/dropoff pair (base + per-km + per-minute, surged by zone).
+      security: []
+      parameters:
+        - name: pickup_lat
+          in: query
+          required: true
+          schema: { type: number, minimum: -90, maximum: 90 }
+        - name: pickup_lng
+          in: query
+          required: true
+          schema: { type: number, minimum: -180, maximum: 180 }
+        - name: dropoff_lat
+          in: query
+          required: true
+          schema: { type: number, minimum: -90, maximum: 90 }
+        - name: dropoff_lng
+          in: query
+          required: true
+          schema: { type: number, minimum: -180, maximum: 180 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Quote" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  /trips:
+    post:
+      tags: [Trips]
+      summary: Request a trip.
+      description: Honors an `Idempotency-Key` header — a repeated key returns the original response.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TripRequest" }
+      responses:
+        "201":
+          description: Trip requested.
+          headers: { Location: { schema: { type: string }, description: "/trips/{id}" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Trip" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    get:
+      tags: [Trips]
+      summary: List trips. Riders see their own; drivers see the ones assigned to them.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/Size" }
+      responses:
+        "200":
+          description: OK
+          headers:
+            X-Total-Count: { schema: { type: integer } }
+            X-Page: { schema: { type: integer } }
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Trip" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /trips/{id}:
+    get:
+      tags: [Trips]
+      summary: Get a trip. Participant only (the rider who requested it, or the assigned driver).
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/TripId" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Trip" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /trips/{id}/accept:
+    post:
+      tags: [Trips]
+      summary: Driver accepts a requested trip. Atomic — exactly one accept wins a race.
+      description: Honors an `Idempotency-Key` header.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/TripId" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      responses:
+        "200":
+          description: Trip matched to this driver.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Trip" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /trips/{id}/start:
+    post:
+      tags: [Trips]
+      summary: Driver starts a matched trip (matched -> enroute).
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/TripId" }]
+      responses:
+        "200":
+          description: Trip is enroute.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Trip" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /trips/{id}/complete:
+    post:
+      tags: [Trips]
+      summary: Driver completes an enroute trip (enroute -> completed). Charges the fare.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/TripId" }]
+      responses:
+        "200":
+          description: Trip completed; fare charged.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  trip: { $ref: "#/components/schemas/Trip" }
+                  payment: { $ref: "#/components/schemas/Payment" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /trips/{id}/cancel:
+    post:
+      tags: [Trips]
+      summary: Rider cancels a requested or matched trip. Refunds if already charged.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/TripId" }]
+      responses:
+        "200":
+          description: Trip cancelled.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  trip: { $ref: "#/components/schemas/Trip" }
+                  refunded_payment:
+                    oneOf:
+                      - { $ref: "#/components/schemas/Payment" }
+                      - { type: "null" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /trips/{id}/rating:
+    post:
+      tags: [Ratings]
+      summary: Rider rates the driver after a completed trip. One rating per trip.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/TripId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stars]
+              properties:
+                stars: { type: integer, minimum: 1, maximum: 5 }
+                comment: { type: string, maxLength: 1000 }
+      responses:
+        "200":
+          description: Rating recorded.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rating" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /payments/{id}:
+    get:
+      tags: [Payments]
+      summary: Get a payment. Participant only (the paying rider or the trip's driver).
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payment" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  # ---------------------------------------------------------------------------------------------
+  # Enrichment endpoints
+  # ---------------------------------------------------------------------------------------------
+  /vehicle-types:
+    get:
+      tags: [VehicleTypes]
+      summary: List the vehicle classes (economy, premium, xl). Public.
+      security: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { type: object } }
+
+  /trips/available:
+    get:
+      tags: [Trips]
+      summary: Open work for a driver — requested instant trips + open bidding trips. Optional vehicle_type filter.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: vehicle_type, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Trip" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /trips/{id}/dispatch:
+    post:
+      tags: [Trips]
+      summary: Rider (owner) flips a scheduled trip to requested. 409 if not scheduled.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Trip" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /trips/{id}/driver-cancel:
+    post:
+      tags: [Trips]
+      summary: Driver (assigned) cancels a matched/enroute trip, with an optional reason_code. Refunds the rider if pre-charged.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, properties: { reason_code: { type: string } } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /trips/{id}/driver-rating:
+    post:
+      tags: [Ratings]
+      summary: Driver (assigned) reviews the rider. Once per direction; trip must be completed.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [stars], properties: { stars: { type: integer, minimum: 1, maximum: 5 }, comment: { type: string } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Rating" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /trips/{id}/bids:
+    post:
+      tags: [Bidding]
+      summary: Driver places a bid on a bidding trip. Approval-gated (403). 409 on duplicate; 400 over max fare.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [amount_cents], properties: { amount_cents: { type: integer, minimum: 1 }, note: { type: string } } }
+      responses:
+        "201": { description: Created }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    get:
+      tags: [Bidding]
+      summary: Rider (owner) lists the bids on their trip.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { type: object } } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /trips/{id}/bids/{bidId}/accept:
+    post:
+      tags: [Bidding]
+      summary: Rider accepts a bid — the single-winner race. 200 winner, 409 lost.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: bidId, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /trips/{id}/bids/{bidId}/withdraw:
+    post:
+      tags: [Bidding]
+      summary: Driver withdraws their own bid. 409 if no longer pending.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: bidId, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /drivers/me/bids:
+    get:
+      tags: [Bidding]
+      summary: Driver's own bids with joined trip status.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { type: object } } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /wallet:
+    get:
+      tags: [Wallet]
+      summary: Rider wallet — balance (ledger sum) + entries. There is no balance column.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /wallet/topup:
+    post:
+      tags: [Wallet]
+      summary: Rider top-up via a simulated gateway. Idempotency-Key honored.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [amount_cents], properties: { amount_cents: { type: integer, minimum: 1 } } }
+      responses:
+        "201": { description: Credited }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /drivers/me/earnings:
+    get:
+      tags: [Wallet]
+      summary: Driver earnings — the same ledger, driver side.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /drivers/me/withdrawals:
+    post:
+      tags: [Withdrawals]
+      summary: Request a withdrawal. Debits the ledger now (a hold); 409 if insufficient.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [amount_cents], properties: { amount_cents: { type: integer, minimum: 1 } } }
+      responses:
+        "201": { description: Created (pending) }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    get:
+      tags: [Withdrawals]
+      summary: List the driver's withdrawals.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { type: object } } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /drivers/me/documents:
+    post:
+      tags: [Onboarding]
+      summary: Driver uploads (simulated) a document. Upserts to pending review.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [document_slug, reference], properties: { document_slug: { type: string }, reference: { type: string } } }
+      responses:
+        "201": { description: Created }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    get:
+      tags: [Onboarding]
+      summary: List the driver's documents and approval status.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /admin/login:
+    post:
+      tags: [Admin]
+      summary: Admin login. Returns a JWT with role "admin".
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Login" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/TokenResponse" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /admin/drivers:
+    get:
+      tags: [Admin]
+      summary: Drivers by approval status, with their documents.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: status, in: query, required: false, schema: { type: string, enum: [pending, approved, rejected] } }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { type: object } } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /admin/drivers/{id}/approve:
+    post:
+      tags: [Admin]
+      summary: Approve a driver — approves all documents and sets approval_status=approved.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Driver" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /admin/drivers/{id}/reject:
+    post:
+      tags: [Admin]
+      summary: Reject a driver — sets approval_status=rejected.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /admin/trips:
+    get:
+      tags: [Admin]
+      summary: All trips, paginated.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/Size" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Trip" } } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /admin/withdrawals/{id}/approve:
+    post:
+      tags: [Admin]
+      summary: Approve a withdrawal (funds already held).
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /admin/withdrawals/{id}/reject:
+    post:
+      tags: [Admin]
+      summary: Reject a withdrawal — appends a compensating withdrawal_reversal credit.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /riders/{id}/ratings:
+    get:
+      tags: [Ratings]
+      summary: Public rider reputation — the driver→rider reviews and aggregate.
+      security: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/Size" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Rating" } } } } }
+
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: List notifications for the authenticated actor (any role).
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/Size" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { type: object } } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /notifications/{id}/read:
+    post:
+      tags: [Notifications]
+      summary: Mark a notification read (owner only).
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >
+        Endpoints require a JWT with the matching role claim (role: "rider", "driver", or "admin").
+        Issued by POST /riders/login, POST /drivers/login, or POST /admin/login. The browser UI
+        carries the same JWT in an httpOnly `ride_token` cookie; `authenticate` reads the Bearer
+        header first and the cookie second.
+
+  parameters:
+    TripId:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer }
+    DriverId:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    Size:
+      name: size
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema: { type: string }
+      description: A repeated key on the same endpoint replays the original response.
+
+  responses:
+    BadRequest:
+      description: Validation failed.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: Missing, invalid, or wrong-role token.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: Authenticated, but not a participant on this resource.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Resource does not exist.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: Illegal state transition, lost a race, or a duplicate.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+        requestId: { type: string }
+        details:
+          type: array
+          items:
+            type: object
+            properties:
+              path: { type: string }
+              message: { type: string }
+
+    RiderRegistration:
+      type: object
+      required: [email, password, name]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8 }
+        name: { type: string }
+        phone: { type: string }
+
+    Login:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+
+    TokenResponse:
+      type: object
+      properties:
+        token: { type: string }
+
+    Rider:
+      type: object
+      properties:
+        id: { type: integer }
+        email: { type: string }
+        name: { type: string }
+        phone: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+
+    AddressInput:
+      type: object
+      required: [label, address, lat, lng]
+      properties:
+        label: { type: string }
+        address: { type: string }
+        lat: { type: number }
+        lng: { type: number }
+
+    Address:
+      allOf:
+        - { $ref: "#/components/schemas/AddressInput" }
+        - type: object
+          properties:
+            id: { type: integer }
+            rider_id: { type: integer }
+
+    DriverRegistration:
+      type: object
+      required: [email, password, name, vehicle_plate, vehicle_model]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8 }
+        name: { type: string }
+        vehicle_plate: { type: string }
+        vehicle_model: { type: string }
+
+    Driver:
+      type: object
+      properties:
+        id: { type: integer }
+        email: { type: string }
+        name: { type: string }
+        vehicle_plate: { type: string }
+        vehicle_model: { type: string }
+        status: { type: string, enum: [offline, online] }
+        lat: { type: number, nullable: true }
+        lng: { type: number, nullable: true }
+        rating_avg: { type: number }
+        rating_count: { type: integer }
+        created_at: { type: string, format: date-time }
+
+    Quote:
+      type: object
+      properties:
+        distance_km: { type: number }
+        est_minutes: { type: number }
+        zone_id: { type: integer }
+        zone_name: { type: string }
+        surge_multiplier: { type: number }
+        fare_cents: { type: integer }
+
+    TripRequest:
+      type: object
+      required: [pickup_addr, pickup_lat, pickup_lng, dropoff_addr, dropoff_lat, dropoff_lng]
+      properties:
+        pickup_addr: { type: string }
+        pickup_lat: { type: number }
+        pickup_lng: { type: number }
+        dropoff_addr: { type: string }
+        dropoff_lat: { type: number }
+        dropoff_lng: { type: number }
+
+    Trip:
+      type: object
+      properties:
+        id: { type: integer }
+        rider_id: { type: integer }
+        driver_id: { type: integer, nullable: true }
+        pickup_addr: { type: string }
+        pickup_lat: { type: number }
+        pickup_lng: { type: number }
+        dropoff_addr: { type: string }
+        dropoff_lat: { type: number }
+        dropoff_lng: { type: number }
+        zone_id: { type: integer }
+        status: { type: string, enum: [requested, matched, enroute, completed, cancelled] }
+        distance_km: { type: number }
+        fare_cents: { type: integer, nullable: true }
+        requested_at: { type: string, format: date-time }
+        matched_at: { type: string, format: date-time, nullable: true }
+        completed_at: { type: string, format: date-time, nullable: true }
+
+    Payment:
+      type: object
+      properties:
+        id: { type: integer }
+        trip_id: { type: integer }
+        rider_id: { type: integer }
+        amount_cents: { type: integer }
+        status: { type: string, enum: [pending, charged, refunded] }
+        provider_ref: { type: string }
+        created_at: { type: string, format: date-time }
+
+    Rating:
+      type: object
+      properties:
+        id: { type: integer }
+        trip_id: { type: integer }
+        rider_id: { type: integer }
+        driver_id: { type: integer }
+        stars: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }

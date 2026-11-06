@@ -1,0 +1,93 @@
+<%- include("partials/head") %>
+<%- include("partials/nav") %>
+<main class="container">
+  <%- include("partials/flash") %>
+  <p><a href="/my/trips">← My trips</a></p>
+  <h1>Trip #<%= trip.id %> <span class="badge status-<%= trip.status %>"><%= trip.status %></span></h1>
+
+  <div class="card">
+    <dl class="kv">
+      <dt>Route</dt><dd><%= trip.pickup_addr %> → <%= trip.dropoff_addr %></dd>
+      <dt>Vehicle</dt><dd><%= vehicleType ? vehicleType.name : trip.vehicle_type_id %></dd>
+      <dt>Ride type</dt><dd><%= trip.ride_type %></dd>
+      <dt>Distance</dt><dd><%= trip.distance_km.toFixed(2) %> km</dd>
+      <dt>Fare</dt><dd><%= trip.fare_cents != null ? "฿" + (trip.fare_cents / 100).toFixed(2) : "—" %></dd>
+      <% if (trip.max_fare_cents != null) { %><dt>Max fare</dt><dd>฿<%= (trip.max_fare_cents / 100).toFixed(2) %></dd><% } %>
+      <% if (trip.scheduled_at) { %><dt>Scheduled</dt><dd><%= trip.scheduled_at %></dd><% } %>
+      <% if (trip.cancelled_by) { %><dt>Cancelled by</dt><dd><%= trip.cancelled_by %><%= trip.cancel_reason_code ? " (" + trip.cancel_reason_code + ")" : "" %></dd><% } %>
+    </dl>
+  </div>
+
+  <% if (trip.status === "scheduled") { %>
+    <div class="card">
+      <form method="post" action="/my/trips/<%= trip.id %>/dispatch">
+        <button type="submit">Dispatch now</button>
+        <span class="hint">Flip this scheduled ride to <code>requested</code> so drivers can accept it.</span>
+      </form>
+    </div>
+  <% } %>
+
+  <% if (trip.ride_type === "bidding" && trip.status === "bidding") { %>
+    <div class="card">
+      <h2>Driver bids</h2>
+      <% if (!bids.length) { %>
+        <p class="empty">No bids yet. Drivers can bid up to ฿<%= (trip.max_fare_cents / 100).toFixed(2) %>.</p>
+      <% } else { %>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Driver</th><th>Amount</th><th>Note</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+              <% bids.forEach(function (b) { %>
+                <tr>
+                  <td>#<%= b.driver_id %></td>
+                  <td>฿<%= (b.amount_cents / 100).toFixed(2) %></td>
+                  <td><%= b.note || "" %></td>
+                  <td><span class="badge status-<%= b.status === "accepted" ? "approved" : b.status === "rejected" ? "rejected" : "pending" %>"><%= b.status %></span></td>
+                  <td>
+                    <% if (b.status === "pending") { %>
+                      <form class="inline-form" method="post" action="/my/trips/<%= trip.id %>/accept-bid">
+                        <input type="hidden" name="bidId" value="<%= b.id %>" />
+                        <button class="btn-sm" type="submit">Accept</button>
+                      </form>
+                    <% } %>
+                  </td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </div>
+  <% } %>
+
+  <% if (trip.status === "completed" && !rated) { %>
+    <div class="card">
+      <h2>Rate your driver</h2>
+      <form method="post" action="/my/trips/<%= trip.id %>/rate">
+        <label for="stars">Stars (1–5)</label>
+        <select id="stars" name="stars"><% for (let s = 5; s >= 1; s--) { %><option value="<%= s %>"><%= s %>★</option><% } %></select>
+        <label for="comment">Comment (optional)</label>
+        <textarea id="comment" name="comment"></textarea>
+        <div class="actions"><button type="submit">Submit rating</button></div>
+      </form>
+      <p class="hint">Your rating updates the driver's average asynchronously via the outbox relay.</p>
+    </div>
+  <% } else if (rated) { %>
+    <div class="card muted">You have rated this trip. Thanks!</div>
+  <% } %>
+
+  <% if (["scheduled", "bidding", "requested", "matched"].includes(trip.status)) { %>
+    <div class="card">
+      <h2>Cancel this trip</h2>
+      <form method="post" action="/my/trips/<%= trip.id %>/cancel">
+        <label for="reason_code">Reason (optional)</label>
+        <select id="reason_code" name="reason_code">
+          <option value="">— no reason —</option>
+          <% reasons.forEach(function (r) { %><option value="<%= r.slug %>"><%= r.label %></option><% }); %>
+        </select>
+        <div class="actions"><button class="btn-danger" type="submit">Cancel trip</button></div>
+      </form>
+    </div>
+  <% } %>
+</main>
+<%- include("partials/footer") %>

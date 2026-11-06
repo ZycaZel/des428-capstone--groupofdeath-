@@ -1,0 +1,67 @@
+<%- include("partials/head") %>
+<%- include("partials/nav") %>
+<main class="container">
+  <%- include("partials/flash") %>
+
+  <div class="hero">
+    <h1>Where to?</h1>
+    <p>Request a ride now, schedule one for later, or open it for driver bids. The same Express
+      process you are looking at also serves the JSON API and owns the SQLite database.</p>
+  </div>
+
+  <% const isRider = locals.actor && locals.actor.role === "rider"; %>
+  <% if (!isRider) { %>
+    <div class="card">
+      <p class="muted">You are browsing as a guest. <a href="/login">Sign in as a rider</a> or
+        <a href="/register">create an account</a> to request a ride. (Seeded rider:
+        <code>nong@example.com</code> / <code>RideHail-2026!</code>)</p>
+    </div>
+  <% } %>
+
+  <div class="card">
+    <form method="post" action="/web/trips" data-quote-form>
+      <div class="row">
+        <div>
+          <label for="pickup_addr">Pickup</label>
+          <input id="pickup_addr" name="pickup_addr" value="Terminal 21, Sukhumvit" required />
+        </div>
+        <div>
+          <label for="dropoff_addr">Dropoff</label>
+          <input id="dropoff_addr" name="dropoff_addr" value="Silom Complex" required />
+        </div>
+      </div>
+      <div class="row">
+        <div><label for="pickup_lat">Pickup lat</label><input id="pickup_lat" name="pickup_lat" value="13.7367" required /></div>
+        <div><label for="pickup_lng">Pickup lng</label><input id="pickup_lng" name="pickup_lng" value="100.5626" required /></div>
+        <div><label for="dropoff_lat">Dropoff lat</label><input id="dropoff_lat" name="dropoff_lat" value="13.7278" required /></div>
+        <div><label for="dropoff_lng">Dropoff lng</label><input id="dropoff_lng" name="dropoff_lng" value="100.5341" required /></div>
+      </div>
+      <div class="row">
+        <div>
+          <label for="vehicle_type">Vehicle type</label>
+          <select id="vehicle_type" name="vehicle_type">
+            <% vehicleTypes.forEach(function (vt) { %>
+              <option value="<%= vt.slug %>"><%= vt.name %> (×<%= vt.fare_multiplier %>, <%= vt.max_seats %> seats)</option>
+            <% }); %>
+          </select>
+        </div>
+        <div>
+          <label for="scheduled_at">Schedule for later (optional)</label>
+          <input id="scheduled_at" name="scheduled_at" type="datetime-local" />
+        </div>
+      </div>
+
+      <label class="small"><input type="checkbox" name="ride_type" value="bidding" /> Bid for it — let drivers offer a price under your cap</label>
+      <div data-bid-fields hidden>
+        <label for="max_fare">Maximum fare you'll pay (฿)</label>
+        <input id="max_fare" name="max_fare" value="150" />
+      </div>
+
+      <p class="hint" data-quote-output></p>
+      <div class="actions">
+        <button type="submit">Request ride</button>
+      </div>
+    </form>
+  </div>
+</main>
+<%- include("partials/footer") %>

@@ -1,0 +1,24 @@
+<%- include("partials/head") %>
+<%- include("partials/nav") %>
+<main class="container">
+  <%- include("partials/flash") %>
+  <h1>Driver sign in</h1>
+  <div class="card grid cols-2">
+    <form method="post" action="/driver/login">
+      <input type="hidden" name="next" value="<%= typeof next !== 'undefined' ? next : '/driver' %>" />
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" value="kiat@example.com" required />
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" value="RideHail-2026!" required />
+      <div class="actions"><button type="submit">Sign in</button></div>
+    </form>
+    <div>
+      <h2>Drive with us</h2>
+      <p class="muted">Register, upload your documents, and once an admin approves you, start
+        accepting rides and bidding on trips.</p>
+      <a class="btn btn-secondary" href="/driver/register">Become a driver</a>
+      <p class="hint">Seeded drivers are pre-approved: kiat@, preecha@, wanchai@example.com</p>
+    </div>
+  </div>
+</main>
+<%- include("partials/footer") %>

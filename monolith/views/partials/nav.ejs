@@ -1,0 +1,35 @@
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/">🚕 Bangkok Ride</a>
+    <nav class="nav-links">
+      <% const actor = locals.actor; %>
+      <% if (actor && actor.role === "rider") { %>
+        <a href="/">Request</a>
+        <a href="/my/trips">My trips</a>
+        <a href="/my/wallet">Wallet</a>
+        <a href="/web/notifications">Notifications<% if (locals.unreadCount) { %> <span class="badge-count"><%= locals.unreadCount %></span><% } %></a>
+        <span class="muted small"><%= actor.email %></span>
+        <form class="inline-form" method="post" action="/logout"><button class="btn-secondary btn-sm" type="submit">Sign out</button></form>
+      <% } else if (actor && actor.role === "driver") { %>
+        <a href="/driver">Dashboard</a>
+        <a href="/driver/requests">Work</a>
+        <a href="/driver/trips">Trips</a>
+        <a href="/driver/earnings">Earnings</a>
+        <a href="/driver/documents">Docs</a>
+        <a href="/web/notifications">Notifications<% if (locals.unreadCount) { %> <span class="badge-count"><%= locals.unreadCount %></span><% } %></a>
+        <span class="muted small"><%= actor.email %></span>
+        <form class="inline-form" method="post" action="/logout"><button class="btn-secondary btn-sm" type="submit">Sign out</button></form>
+      <% } else if (actor && actor.role === "admin") { %>
+        <a href="/admin">Approvals</a>
+        <a href="/admin/all-trips">Trips</a>
+        <a href="/admin/withdrawals">Withdrawals</a>
+        <span class="muted small"><%= actor.email %></span>
+        <form class="inline-form" method="post" action="/logout"><button class="btn-secondary btn-sm" type="submit">Sign out</button></form>
+      <% } else { %>
+        <a href="/login">Rider sign in</a>
+        <a href="/driver/login">Driver</a>
+        <a href="/admin/login">Admin</a>
+      <% } %>
+    </nav>
+  </div>
+</header>

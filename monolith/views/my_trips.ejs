@@ -1,0 +1,38 @@
+<%- include("partials/head") %>
+<%- include("partials/nav") %>
+<main class="container">
+  <%- include("partials/flash") %>
+  <h1>My trips <span class="muted small">(<%= total %>)</span></h1>
+  <p><a class="btn" href="/">Request a ride</a></p>
+
+  <% if (!trips.length) { %>
+    <div class="card empty">No trips yet. <a href="/">Request your first ride.</a></div>
+  <% } else { %>
+    <div class="card table-wrap">
+      <table>
+        <thead>
+          <tr><th>#</th><th>Route</th><th>Type</th><th>Status</th><th>Fare</th><th></th></tr>
+        </thead>
+        <tbody>
+          <% trips.forEach(function (t) { %>
+            <tr>
+              <td><a href="/my/trips/<%= t.id %>">#<%= t.id %></a></td>
+              <td><%= t.pickup_addr %> → <%= t.dropoff_addr %></td>
+              <td><%= t.ride_type %></td>
+              <td><span class="badge status-<%= t.status %>"><%= t.status %></span></td>
+              <td><%= t.fare_cents != null ? "฿" + (t.fare_cents / 100).toFixed(2) : "—" %></td>
+              <td>
+                <% if (t.status === "scheduled") { %>
+                  <form class="inline-form" method="post" action="/my/trips/<%= t.id %>/dispatch">
+                    <button class="btn-sm" type="submit">Dispatch now</button>
+                  </form>
+                <% } %>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</main>
+<%- include("partials/footer") %>

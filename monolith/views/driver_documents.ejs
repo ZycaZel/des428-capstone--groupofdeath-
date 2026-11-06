@@ -1,0 +1,39 @@
+<%- include("partials/head") %>
+<%- include("partials/nav") %>
+<main class="container">
+  <%- include("partials/flash") %>
+  <h1>My documents <span class="badge status-<%= approvalStatus %>"><%= approvalStatus %></span></h1>
+  <p class="muted small">Approval is gated on <code>drivers.approval_status</code> (an O(1) flag). These
+    documents are the evidence an admin reviews. An admin approving you sets every document to
+    approved and flips the flag in one transaction.</p>
+
+  <div class="card table-wrap">
+    <table>
+      <thead><tr><th>Document</th><th>Required</th><th>Reference</th><th>Status</th></tr></thead>
+      <tbody>
+        <% catalog.forEach(function (doc) { %>
+          <tr>
+            <td><%= doc.name %></td>
+            <td><%= doc.is_required ? "yes" : "no" %></td>
+            <td class="muted small"><%= doc.uploaded ? doc.uploaded.reference : "— not uploaded —" %></td>
+            <td><% if (doc.uploaded) { %><span class="badge status-<%= doc.uploaded.status %>"><%= doc.uploaded.status %></span><% } else { %><span class="badge">missing</span><% } %></td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Upload / re-upload a document</h2>
+    <form method="post" action="/driver/documents">
+      <label for="document_slug">Document type</label>
+      <select id="document_slug" name="document_slug">
+        <% catalog.forEach(function (doc) { %><option value="<%= doc.slug %>"><%= doc.name %></option><% }); %>
+      </select>
+      <label for="reference">Reference (filename or license number — simulated upload)</label>
+      <input id="reference" name="reference" required />
+      <div class="actions"><button type="submit">Submit document</button></div>
+    </form>
+  </div>
+</main>
+<%- include("partials/footer") %>

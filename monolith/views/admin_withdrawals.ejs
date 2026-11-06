@@ -1,0 +1,32 @@
+<%- include("partials/head") %>
+<%- include("partials/nav") %>
+<main class="container">
+  <%- include("partials/flash") %>
+  <h1>Pending withdrawals</h1>
+  <% if (!withdrawals.length) { %>
+    <div class="card empty">No pending withdrawals.</div>
+  <% } else { %>
+    <div class="card table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Driver</th><th>Amount</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          <% withdrawals.forEach(function (w) { %>
+            <tr>
+              <td>#<%= w.id %></td>
+              <td><%= w.driver_id %></td>
+              <td>฿<%= (w.amount_cents / 100).toFixed(2) %></td>
+              <td><span class="badge status-<%= w.status %>"><%= w.status %></span></td>
+              <td class="actions">
+                <form class="inline-form" method="post" action="/admin/withdrawals/<%= w.id %>/approve"><button class="btn-sm" type="submit">Approve</button></form>
+                <form class="inline-form" method="post" action="/admin/withdrawals/<%= w.id %>/reject"><button class="btn-danger btn-sm" type="submit">Reject</button></form>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+    <p class="hint">Funds are held (debited) at request time. Approve leaves the hold; reject appends a
+      compensating <code>withdrawal_reversal</code> credit.</p>
+  <% } %>
+</main>
+<%- include("partials/footer") %>

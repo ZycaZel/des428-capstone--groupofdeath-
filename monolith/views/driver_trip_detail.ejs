@@ -1,0 +1,55 @@
+<%- include("partials/head") %>
+<%- include("partials/nav") %>
+<main class="container">
+  <%- include("partials/flash") %>
+  <p><a href="/driver/trips">← My trips</a></p>
+  <h1>Trip #<%= trip.id %> <span class="badge status-<%= trip.status %>"><%= trip.status %></span></h1>
+
+  <div class="card">
+    <dl class="kv">
+      <dt>Route</dt><dd><%= trip.pickup_addr %> → <%= trip.dropoff_addr %></dd>
+      <dt>Distance</dt><dd><%= trip.distance_km.toFixed(2) %> km</dd>
+      <dt>Fare</dt><dd><%= trip.fare_cents != null ? "฿" + (trip.fare_cents / 100).toFixed(2) : "—" %></dd>
+      <dt>Rider</dt><dd>#<%= trip.rider_id %></dd>
+    </dl>
+  </div>
+
+  <div class="card actions">
+    <% if (trip.status === "matched") { %>
+      <form class="inline-form" method="post" action="/driver/trips/<%= trip.id %>/start"><button type="submit">Start trip</button></form>
+    <% } %>
+    <% if (trip.status === "enroute") { %>
+      <form class="inline-form" method="post" action="/driver/trips/<%= trip.id %>/complete"><button type="submit">Complete trip</button></form>
+    <% } %>
+  </div>
+
+  <% if (["matched", "enroute"].includes(trip.status)) { %>
+    <div class="card">
+      <h2>Cancel this trip</h2>
+      <form method="post" action="/driver/trips/<%= trip.id %>/cancel">
+        <label for="reason_code">Reason (optional)</label>
+        <select id="reason_code" name="reason_code">
+          <option value="">— no reason —</option>
+          <% reasons.forEach(function (r) { %><option value="<%= r.slug %>"><%= r.label %></option><% }); %>
+        </select>
+        <div class="actions"><button class="btn-danger" type="submit">Cancel trip</button></div>
+      </form>
+    </div>
+  <% } %>
+
+  <% if (trip.status === "completed" && !rated) { %>
+    <div class="card">
+      <h2>Rate the rider</h2>
+      <form method="post" action="/driver/trips/<%= trip.id %>/rate">
+        <label for="stars">Stars (1–5)</label>
+        <select id="stars" name="stars"><% for (let s = 5; s >= 1; s--) { %><option value="<%= s %>"><%= s %>★</option><% } %></select>
+        <label for="comment">Comment (optional)</label>
+        <textarea id="comment" name="comment"></textarea>
+        <div class="actions"><button type="submit">Submit rating</button></div>
+      </form>
+    </div>
+  <% } else if (rated) { %>
+    <div class="card muted">You have rated this rider.</div>
+  <% } %>
+</main>
+<%- include("partials/footer") %>

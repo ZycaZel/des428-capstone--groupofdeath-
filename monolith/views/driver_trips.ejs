@@ -1,0 +1,27 @@
+<%- include("partials/head") %>
+<%- include("partials/nav") %>
+<main class="container">
+  <%- include("partials/flash") %>
+  <h1>My trips <span class="muted small">(<%= total %>)</span></h1>
+  <% if (!trips.length) { %>
+    <div class="card empty">No assigned trips yet. <a href="/driver/requests">Find work.</a></div>
+  <% } else { %>
+    <div class="card table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Route</th><th>Status</th><th>Fare</th><th></th></tr></thead>
+        <tbody>
+          <% trips.forEach(function (t) { %>
+            <tr>
+              <td><a href="/driver/trips/<%= t.id %>">#<%= t.id %></a></td>
+              <td><%= t.pickup_addr %> → <%= t.dropoff_addr %></td>
+              <td><span class="badge status-<%= t.status %>"><%= t.status %></span></td>
+              <td><%= t.fare_cents != null ? "฿" + (t.fare_cents / 100).toFixed(2) : "—" %></td>
+              <td><a class="btn btn-secondary btn-sm" href="/driver/trips/<%= t.id %>">Open</a></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</main>
+<%- include("partials/footer") %>

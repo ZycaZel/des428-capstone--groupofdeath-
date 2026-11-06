@@ -1,0 +1,211 @@
+/* Bangkok Ride — utilitarian, self-hosted, theme-aware UI. No external fonts or assets (helmet's
+   default CSP allows only same-origin), so everything here is system fonts + plain CSS. */
+
+:root {
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --surface-2: #f0f1f4;
+  --border: #d9dce2;
+  --text: #1c1f26;
+  --muted: #626873;
+  --brand: #1f6feb;
+  --brand-contrast: #ffffff;
+  --success-bg: #e6f4ea;
+  --success-fg: #1a7f37;
+  --error-bg: #fde8e8;
+  --error-fg: #b42318;
+  --warn-bg: #fff4e5;
+  --warn-fg: #9a5b00;
+  --radius: 10px;
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1115;
+    --surface: #171a21;
+    --surface-2: #1e222b;
+    --border: #2b303b;
+    --text: #e8eaed;
+    --muted: #9aa2af;
+    --brand: #4f8cff;
+    --brand-contrast: #0b0d11;
+    --success-bg: #10241a;
+    --success-fg: #4ade80;
+    --error-bg: #2a1416;
+    --error-fg: #ff8a8a;
+    --warn-bg: #2a2210;
+    --warn-fg: #f5c451;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+a { color: var(--brand); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.topbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.topbar-inner {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 0.75rem 1rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.brand {
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--text);
+}
+.brand:hover { text-decoration: none; }
+.nav-links {
+  display: flex;
+  gap: 0.9rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+.nav-links form { margin: 0; }
+.badge-count {
+  display: inline-block;
+  min-width: 1.2rem;
+  text-align: center;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--brand);
+  color: var(--brand-contrast);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.container {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+h1 { font-size: 1.5rem; margin: 0 0 1rem; }
+h2 { font-size: 1.15rem; margin: 1.5rem 0 0.75rem; }
+.muted { color: var(--muted); }
+.small { font-size: 0.85rem; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.1rem 1.25rem;
+  box-shadow: var(--shadow);
+  margin-bottom: 1rem;
+}
+.card h2:first-child { margin-top: 0; }
+.grid { display: grid; gap: 1rem; }
+@media (min-width: 720px) { .grid.cols-2 { grid-template-columns: 1fr 1fr; } }
+
+label { display: block; font-size: 0.85rem; font-weight: 600; margin: 0.6rem 0 0.2rem; }
+input, select, textarea {
+  width: 100%;
+  padding: 0.55rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+}
+textarea { min-height: 4rem; resize: vertical; }
+input[type="checkbox"], input[type="radio"] { width: auto; display: inline-block; margin-right: 0.4rem; vertical-align: middle; }
+.row { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+.row > * { flex: 1; min-width: 160px; }
+
+button, .btn {
+  display: inline-block;
+  padding: 0.55rem 0.95rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--brand);
+  color: var(--brand-contrast);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+button:hover, .btn:hover { filter: brightness(1.06); text-decoration: none; }
+.btn-secondary {
+  background: var(--surface-2);
+  color: var(--text);
+  border-color: var(--border);
+}
+.btn-danger { background: var(--error-fg); color: #fff; }
+.btn-sm { padding: 0.3rem 0.6rem; font-size: 0.82rem; }
+.actions { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin-top: 0.5rem; }
+.inline-form { display: inline; }
+
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.table-wrap { overflow-x: auto; }
+th, td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--border); white-space: nowrap; }
+th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.02em; }
+
+.flash {
+  border-radius: 8px;
+  padding: 0.7rem 0.9rem;
+  margin-bottom: 1rem;
+  font-weight: 500;
+  border: 1px solid transparent;
+}
+.flash-success { background: var(--success-bg); color: var(--success-fg); border-color: var(--success-fg); }
+.flash-error { background: var(--error-bg); color: var(--error-fg); border-color: var(--error-fg); }
+
+.badge {
+  display: inline-block;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: capitalize;
+  background: var(--surface-2);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+.badge.status-scheduled { background: var(--warn-bg); color: var(--warn-fg); }
+.badge.status-bidding { background: #eae6fb; color: #6b3fd6; }
+.badge.status-requested { background: #e6f0fd; color: #1f6feb; }
+.badge.status-matched { background: #e6f4ea; color: #1a7f37; }
+.badge.status-enroute { background: #e0f7f4; color: #0d7a6b; }
+.badge.status-completed { background: var(--surface-2); color: var(--muted); }
+.badge.status-cancelled { background: var(--error-bg); color: var(--error-fg); }
+.badge.status-pending { background: var(--warn-bg); color: var(--warn-fg); }
+.badge.status-approved { background: var(--success-bg); color: var(--success-fg); }
+.badge.status-rejected { background: var(--error-bg); color: var(--error-fg); }
+
+@media (prefers-color-scheme: dark) {
+  .badge.status-bidding { background: #241c3d; color: #b79cff; }
+  .badge.status-requested { background: #10233d; color: #7fb0ff; }
+  .badge.status-matched { background: #10241a; color: #6fe39a; }
+  .badge.status-enroute { background: #082a26; color: #4fd6c4; }
+}
+
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; font-size: 0.92rem; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; }
+
+.balance { font-size: 2rem; font-weight: 800; }
+.hint { color: var(--muted); font-size: 0.85rem; margin-top: 0.25rem; }
+.empty { color: var(--muted); padding: 1rem 0; }
+.pill-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.hero { text-align: center; padding: 1rem 0 0.5rem; }
+.hero p { color: var(--muted); max-width: 40rem; margin: 0.5rem auto; }
+footer.container { color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--border); margin-top: 2rem; padding-top: 1rem; }

@@ -1,0 +1,42 @@
+<%- include("partials/head") %>
+<%- include("partials/nav") %>
+<main class="container">
+  <%- include("partials/flash") %>
+  <h1>Driver approvals</h1>
+  <p class="muted"><span class="badge status-pending"><%= pendingCount %> pending</span>
+    <span class="badge status-approved"><%= approvedCount %> approved</span></p>
+
+  <% if (!drivers.length) { %>
+    <div class="card empty">No drivers awaiting approval.</div>
+  <% } else { %>
+    <% drivers.forEach(function (d) { %>
+      <div class="card">
+        <h2><%= d.name %> <span class="muted small"><%= d.email %></span></h2>
+        <dl class="kv">
+          <dt>Vehicle</dt><dd><%= d.vehicle_model %> (<%= d.vehicle_plate %>) · <%= d.vehicle_type || "—" %></dd>
+          <dt>Status</dt><dd><span class="badge status-<%= d.approval_status %>"><%= d.approval_status %></span></dd>
+        </dl>
+        <h3 class="small">Documents</h3>
+        <% if (!d.documents.length) { %>
+          <p class="muted small">No documents uploaded.</p>
+        <% } else { %>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Type</th><th>Reference</th><th>Status</th></tr></thead>
+              <tbody>
+                <% d.documents.forEach(function (doc) { %>
+                  <tr><td><%= doc.document_name %></td><td class="muted small"><%= doc.reference %></td><td><span class="badge status-<%= doc.status %>"><%= doc.status %></span></td></tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+        <div class="actions">
+          <form class="inline-form" method="post" action="/admin/drivers/<%= d.id %>/approve"><button type="submit">Approve</button></form>
+          <form class="inline-form" method="post" action="/admin/drivers/<%= d.id %>/reject"><button class="btn-danger" type="submit">Reject</button></form>
+        </div>
+      </div>
+    <% }); %>
+  <% } %>
+</main>
+<%- include("partials/footer") %>

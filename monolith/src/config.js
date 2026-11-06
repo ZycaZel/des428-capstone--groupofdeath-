@@ -1,0 +1,47 @@
+// Central environment configuration. Every module reads settings from here — nothing else in
+// the codebase touches process.env directly, so the whole config surface is grep-able in one file.
+"use strict";
+
+const path = require("node:path");
+
+const NODE_ENV = process.env.NODE_ENV || "development";
+
+const config = Object.freeze({
+  nodeEnv: NODE_ENV,
+  isTest: NODE_ENV === "test",
+  port: parseInt(process.env.PORT, 10) || 8080,
+  jwtSecret: process.env.JWT_SECRET || "dev secret - do not use in production",
+  jwtExpiresIn: process.env.JWT_EXPIRES_IN || "12h",
+  dbPath:
+    process.env.DB_PATH ||
+    (NODE_ENV === "test" ? ":memory:" : path.join(__dirname, "..", "data", "bangkok-ride.db")),
+  logLevel: process.env.LOG_LEVEL || (NODE_ENV === "test" ? "silent" : "info"),
+  bcryptRounds: parseInt(process.env.BCRYPT_ROUNDS, 10) || 10,
+  rateLimitWindowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS, 10) || 60_000,
+  rateLimitMax: parseInt(process.env.RATE_LIMIT_MAX, 10) || 300,
+  // First trip id after a fresh seed. sqlite_sequence is primed to (firstTripId - 1) so the
+  // next AUTOINCREMENT insert lands here, deterministically, on every boot.
+  firstTripId: 7001,
+  // Platform take on each completed fare, as a percentage. The driver is credited the remainder
+  // (fare * (1 - pct/100)) via the wallet ledger inside the completion transaction.
+  platformCommissionPct: parseInt(process.env.PLATFORM_COMMISSION_PCT, 10) || 20,
+  // The outbox relay polls the `events` table on this interval when running. It is NEVER started
+  // by buildApp() (kept pure for tests); src/server.js starts it only when relayAutostart is true.
+  relayIntervalMs: parseInt(process.env.RELAY_INTERVAL_MS, 10) || 1000,
+  relayAutostart:
+    process.env.RELAY_AUTOSTART != null
+      ? process.env.RELAY_AUTOSTART === "true"
+      : NODE_ENV !== "test",
+  // httpOnly cookie the EJS UI stores its JWT in. The JSON API is unaffected — it still uses
+  // Authorization: Bearer. authenticate() reads Bearer first, this cookie second.
+  cookieName: process.env.COOKIE_NAME || "ride_token",
+  pricing: {
+    baseFareCents: 3500,
+    perKmCents: 900,
+    perMinuteCents: 200,
+    // Average moving speed used to estimate minutes-in-transit from distance for a quote.
+    avgSpeedKmh: 25,
+  },
+});
+
+module.exports = config;

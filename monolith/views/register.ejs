@@ -1,0 +1,23 @@
+<%- include("partials/head") %>
+<%- include("partials/nav") %>
+<main class="container">
+  <%- include("partials/flash") %>
+  <h1>Create a rider account</h1>
+  <div class="card">
+    <form method="post" action="/register">
+      <label for="name">Name</label>
+      <input id="name" name="name" required />
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" required />
+      <label for="phone">Phone (optional)</label>
+      <input id="phone" name="phone" />
+      <label for="password">Password (min 8 characters)</label>
+      <input id="password" name="password" type="password" required />
+      <div class="actions">
+        <button type="submit">Create account</button>
+        <a class="btn btn-secondary" href="/login">I already have an account</a>
+      </div>
+    </form>
+  </div>
+</main>
+<%- include("partials/footer") %>

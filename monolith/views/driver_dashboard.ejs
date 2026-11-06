@@ -1,0 +1,41 @@
+<%- include("partials/head") %>
+<%- include("partials/nav") %>
+<main class="container">
+  <%- include("partials/flash") %>
+  <h1>Driver dashboard</h1>
+
+  <% if (driver.approval_status !== "approved") { %>
+    <div class="flash flash-error">
+      Your account is <strong><%= driver.approval_status %></strong>. You cannot accept or bid on
+      trips until an admin approves your documents. <a href="/driver/documents">Upload documents →</a>
+    </div>
+  <% } %>
+
+  <div class="grid cols-2">
+    <div class="card">
+      <h2><%= driver.name %></h2>
+      <dl class="kv">
+        <dt>Vehicle</dt><dd><%= driver.vehicle_model %> (<%= driver.vehicle_plate %>)</dd>
+        <dt>Class</dt><dd><%= driver.vehicle_type || "—" %></dd>
+        <dt>Approval</dt><dd><span class="badge status-<%= driver.approval_status %>"><%= driver.approval_status %></span></dd>
+        <dt>Rating</dt><dd><%= driver.rating_avg.toFixed(2) %>★ (<%= driver.rating_count %>)</dd>
+      </dl>
+      <form method="post" action="/driver/status">
+        <input type="hidden" name="status" value="<%= driver.status === "online" ? "offline" : "online" %>" />
+        <div class="actions">
+          <span>Status: <span class="badge status-<%= driver.status === "online" ? "approved" : "cancelled" %>"><%= driver.status %></span></span>
+          <button class="btn-secondary" type="submit">Go <%= driver.status === "online" ? "offline" : "online" %></button>
+        </div>
+      </form>
+    </div>
+    <div class="card">
+      <p class="muted small">Earnings balance (ledger sum)</p>
+      <p class="balance">฿<%= (balanceCents / 100).toFixed(2) %></p>
+      <div class="actions">
+        <a class="btn" href="/driver/requests">Find work</a>
+        <a class="btn btn-secondary" href="/driver/earnings">Earnings & withdrawals</a>
+      </div>
+    </div>
+  </div>
+</main>
+<%- include("partials/footer") %>
