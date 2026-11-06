@@ -84,14 +84,8 @@ CREATE TABLE admins (
 -- ---------------------------------------------------------------------------------------------
 -- Vehicle types — the fare-multiplier catalog a rider chooses from.
 -- ---------------------------------------------------------------------------------------------
-CREATE TABLE vehicle_types (
-  id              INTEGER PRIMARY KEY,
-  slug            TEXT NOT NULL UNIQUE,           -- 'economy' | 'premium' | 'xl'
-  name            TEXT NOT NULL,
-  fare_multiplier REAL NOT NULL DEFAULT 1.0 CHECK (fare_multiplier > 0),
-  max_seats       INTEGER NOT NULL DEFAULT 4,
-  sort_order      INTEGER NOT NULL DEFAULT 0
-);
+-- MOVED to the Pricing service (services/pricing, its own Postgres). This database no longer has
+-- a vehicle_types table; drivers.vehicle_type_id and trips.vehicle_type_id hold Pricing's ids.
 
 -- ---------------------------------------------------------------------------------------------
 -- Drivers. Now carry a vehicle class and an O(1) approval gate. `approval_status` is the
@@ -105,7 +99,7 @@ CREATE TABLE drivers (
   name            TEXT NOT NULL,
   vehicle_plate   TEXT NOT NULL,
   vehicle_model   TEXT NOT NULL,
-  vehicle_type_id INTEGER REFERENCES vehicle_types(id),
+  vehicle_type_id INTEGER,                        -- Pricing service id (no FK: other database)
   approval_status TEXT NOT NULL DEFAULT 'pending'
                     CHECK (approval_status IN ('pending', 'approved', 'rejected')),
   status          TEXT NOT NULL DEFAULT 'offline' CHECK (status IN ('offline', 'online')),
@@ -119,14 +113,9 @@ CREATE INDEX idx_drivers_status ON drivers(status);
 CREATE INDEX idx_drivers_approval ON drivers(approval_status);
 
 -- ---------------------------------------------------------------------------------------------
--- Pricing — zones carry only identity + surge here; geographic bounds are a small static table
--- in src/modules/pricing/zones.js (zone assignment is resolved in application code).
+-- Pricing zones — no longer stored here.
 -- ---------------------------------------------------------------------------------------------
-CREATE TABLE zones (
-  id                INTEGER PRIMARY KEY,
-  name              TEXT NOT NULL UNIQUE,
-  surge_multiplier  REAL NOT NULL DEFAULT 1.0
-);
+-- MOVED to the Pricing service. trips.zone_id holds Pricing's zone id.
 
 -- ---------------------------------------------------------------------------------------------
 -- Trips — the core + the extraction seam. First id after a fresh seed is primed via
@@ -148,8 +137,8 @@ CREATE TABLE trips (
   dropoff_addr       TEXT NOT NULL,
   dropoff_lat        REAL NOT NULL,
   dropoff_lng        REAL NOT NULL,
-  zone_id            INTEGER NOT NULL REFERENCES zones(id),
-  vehicle_type_id    INTEGER NOT NULL REFERENCES vehicle_types(id),
+  zone_id            INTEGER NOT NULL,             -- Pricing service id (no FK: other database)
+  vehicle_type_id    INTEGER NOT NULL,             -- Pricing service id (no FK: other database)
   ride_type          TEXT NOT NULL DEFAULT 'instant' CHECK (ride_type IN ('instant', 'bidding')),
   status             TEXT NOT NULL DEFAULT 'requested'
                        CHECK (status IN ('scheduled', 'bidding', 'requested', 'matched',
