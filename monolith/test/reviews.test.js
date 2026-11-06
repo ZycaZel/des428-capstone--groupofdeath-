@@ -3,7 +3,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const request = require("supertest");
-const { freshApp } = require("../test-helpers/app");
+const { freshApp, fakeTrips } = require("../test-helpers/app");
 const { registerAndLoginRider, registerAndLoginDriver } = require("../test-helpers/auth");
 const { drainRelay } = require("../test-helpers/relay");
 const { runRelayOnce } = require("../src/relay");
@@ -11,55 +11,55 @@ const { getDb } = require("../src/db");
 
 const app = freshApp();
 
-const PICKUP = { pickup_addr: "Terminal 21, Sukhumvit", pickup_lat: 13.7367, pickup_lng: 100.5626 };
-const DROPOFF = { dropoff_addr: "Silom Complex", dropoff_lat: 13.7278, dropoff_lng: 100.5341 };
-
 function auth(token) {
   return { Authorization: `Bearer ${token}` };
 }
 
-async function completedTrip(rider, driver) {
-  const requested = await request(app)
-    .post("/trips")
-    .set(auth(rider.token))
-    .send({ ...PICKUP, ...DROPOFF });
-  const tripId = requested.body.id;
-  await request(app).post(`/trips/${tripId}/accept`).set(auth(driver.token));
-  await request(app).post(`/trips/${tripId}/start`).set(auth(driver.token));
-  await request(app).post(`/trips/${tripId}/complete`).set(auth(driver.token));
-  return tripId;
+// A completed trip, as the Trips service would report it. Ratings stay in the monolith and ask
+// Trips "who rode, who drove, is it completed?" - the fake answers that here.
+function completedTrip(rider, driver) {
+  return fakeTrips.put({ rider_id: rider.id, driver_id: driver.id, status: "completed" }).id;
 }
 
 function reviewEventCount() {
   return getDb().prepare("SELECT COUNT(*) AS n FROM events WHERE type = 'review.created'").get().n;
 }
 
-test("rating a non-completed trip is 409; bad stars is 400", async () => {
+test("rating a non-completed trip is 409; bad stars is 400; unknown trip is 404", async () => {
   const rider = await registerAndLoginRider(app);
-  const requested = await request(app)
-    .post("/trips")
-    .set(auth(rider.token))
-    .send({ ...PICKUP, ...DROPOFF });
+  const driver = await registerAndLoginDriver(app);
+  const requested = fakeTrips.put({ rider_id: rider.id, driver_id: null, status: "requested" });
 
   const tooEarly = await request(app)
-    .post(`/trips/${requested.body.id}/rating`)
+    .post(`/trips/${requested.id}/rating`)
     .set(auth(rider.token))
     .send({ stars: 5 });
   assert.equal(tooEarly.status, 409);
 
-  const driver = await registerAndLoginDriver(app);
-  const tripId = await completedTrip(rider, driver);
+  const tripId = completedTrip(rider, driver);
   const badStars = await request(app)
     .post(`/trips/${tripId}/rating`)
     .set(auth(rider.token))
     .send({ stars: 6 });
   assert.equal(badStars.status, 400);
+
+  const unknown = await request(app).post("/trips/777777/rating").set(auth(rider.token)).send({ stars: 5 });
+  assert.equal(unknown.status, 404);
+});
+
+test("only the rider on the trip can rate it (403)", async () => {
+  const rider = await registerAndLoginRider(app);
+  const stranger = await registerAndLoginRider(app);
+  const driver = await registerAndLoginDriver(app);
+  const tripId = completedTrip(rider, driver);
+  const res = await request(app).post(`/trips/${tripId}/rating`).set(auth(stranger.token)).send({ stars: 4 });
+  assert.equal(res.status, 403);
 });
 
 test("two-way reviews: aggregates update only after the relay drains; events claimed once", async () => {
   const rider = await registerAndLoginRider(app);
   const driver = await registerAndLoginDriver(app);
-  const tripId = await completedTrip(rider, driver);
+  const tripId = completedTrip(rider, driver);
 
   // Rider -> driver, once.
   const r1 = await request(app)

@@ -24,8 +24,7 @@ const { viewActor, flash, attachUnread } = require("./web/helpers");
 // JSON API routers (the original six contexts + the enrichment modules).
 const accountsRoutes = require("./modules/accounts/routes");
 const driversRoutes = require("./modules/drivers/routes");
-const tripsRoutes = require("./modules/trips/routes");
-const biddingRoutes = require("./modules/bidding/routes");
+const ratingsRoutes = require("./modules/ratings/routes"); // POST /trips/:id/rating, /driver-rating
 const paymentsRoutes = require("./modules/payments/routes");
 const walletRoutes = require("./modules/wallet/routes");
 const withdrawalsRoutes = require("./modules/withdrawals/routes");
@@ -120,8 +119,7 @@ function buildApp() {
 
   app.use(accountsRoutes);
   app.use(driversRoutes);
-  app.use(tripsRoutes);
-  app.use(biddingRoutes);
+  app.use(ratingsRoutes); // trips + bidding routes moved to the Trips service (services/trips)
   app.use(paymentsRoutes);
   app.use(walletRoutes);
   app.use(withdrawalsRoutes);

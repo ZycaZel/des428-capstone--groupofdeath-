@@ -12,16 +12,6 @@ const { SEED_PASSWORD } = require("../src/db/seed");
 
 const app = freshApp();
 
-const TRIP_FORM = {
-  pickup_addr: "Terminal 21, Sukhumvit",
-  pickup_lat: "13.7367",
-  pickup_lng: "100.5626",
-  dropoff_addr: "Silom Complex",
-  dropoff_lat: "13.7278",
-  dropoff_lng: "100.5341",
-  vehicle_type: "economy",
-};
-
 function hasCookie(res, name) {
   const set = res.headers["set-cookie"] || [];
   return set.some((c) => c.startsWith(`${name}=`));
@@ -63,49 +53,9 @@ test("POST /register sets the ride_token cookie and PRG-redirects; flash shows e
   assert.doesNotMatch(second.text, /Welcome to Bangkok Ride/);
 });
 
-test("POST /web/trips creates a trip and redirects to its detail page", async () => {
-  const rider = request.agent(app);
-  const email = `web-rider2-${randomUUID()}@example.com`;
-  await rider.post("/register").type("form").send({ name: "R2", email, password: "WebPass123" });
-
-  const created = await rider.post("/web/trips").type("form").send(TRIP_FORM);
-  assert.equal(created.status, 303);
-  assert.match(created.headers.location, /^\/my\/trips\/\d+$/);
-
-  const detail = await rider.get(created.headers.location);
-  assert.equal(detail.status, 200);
-  assert.match(detail.text, /requested/);
-});
-
-test("a seeded driver can accept, start and complete a trip through the UI", async () => {
-  // Rider (browser) requests a trip.
-  const rider = request.agent(app);
-  const email = `web-rider3-${randomUUID()}@example.com`;
-  await rider.post("/register").type("form").send({ name: "R3", email, password: "WebPass123" });
-  const created = await rider.post("/web/trips").type("form").send(TRIP_FORM);
-  const tripPath = created.headers.location; // /my/trips/:id
-  const tripId = tripPath.split("/").pop();
-
-  // Seeded driver (pre-approved) signs in via the UI and works the trip.
-  const driver = request.agent(app);
-  const login = await driver
-    .post("/driver/login")
-    .type("form")
-    .send({ email: "kiat@example.com", password: SEED_PASSWORD });
-  assert.equal(login.status, 303);
-  assert.ok(hasCookie(login, "ride_token"));
-
-  const accept = await driver.post(`/driver/trips/${tripId}/accept`).type("form").send({});
-  assert.equal(accept.status, 303);
-  const start = await driver.post(`/driver/trips/${tripId}/start`).type("form").send({});
-  assert.equal(start.status, 303);
-  const complete = await driver.post(`/driver/trips/${tripId}/complete`).type("form").send({});
-  assert.equal(complete.status, 303);
-
-  const detail = await driver.get(`/driver/trips/${tripId}`);
-  assert.equal(detail.status, 200);
-  assert.match(detail.text, /completed/);
-});
+// Requesting, accepting, starting and completing a trip through these pages now goes through the
+// Trips service; that whole browser journey is tested end to end through the gateway
+// (tests/e2e). Here: the pages themselves, against a fake Trips.
 
 test("the same process also answers the JSON API", async () => {
   // Was GET /vehicle-types, which moved to the Pricing service; any public JSON route proves the point.

@@ -30,6 +30,7 @@ Password for all: `RideHail-2026!`
 ## Tests
 
 ```bash
+docker compose run --rm e2e-test         # the whole system through the gateway
 docker compose run --rm pricing-test     # Pricing service, black-box over HTTP
 docker compose run --rm trips-test       # Trips service end-to-end (with the monolith + Pricing)
 docker compose run --rm monolith-test    # the monolith's own suite (prices trips through Pricing)
@@ -43,8 +44,9 @@ TODO (week 14): `scripts/beat1-happy-path.sh` ... `scripts/beat4-find-the-trace.
 
 ```
 gateway/nginx.conf     routing rules (strangler fig)
-monolith/              bangkok-ride as given
-services/trips/        seam 1 - Trips (built; cut-over in stage 3)
+monolith/              bangkok-ride (accounts, drivers, wallet, payments, ratings, notifications, admin, web pages)
+services/trips/        seam 1 - Trips (trip lifecycle, bidding, scheduled rides)
+tests/e2e/             whole-system tests through the gateway
 services/pricing/      seam 2 - Pricing (extracted first)
 docs/                  dossier and evidence
 ```

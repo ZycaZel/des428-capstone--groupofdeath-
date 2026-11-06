@@ -19,9 +19,6 @@ const config = Object.freeze({
   bcryptRounds: parseInt(process.env.BCRYPT_ROUNDS, 10) || 10,
   rateLimitWindowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS, 10) || 60_000,
   rateLimitMax: parseInt(process.env.RATE_LIMIT_MAX, 10) || 300,
-  // First trip id after a fresh seed. sqlite_sequence is primed to (firstTripId - 1) so the
-  // next AUTOINCREMENT insert lands here, deterministically, on every boot.
-  firstTripId: 7001,
   // Platform take on each completed fare, as a percentage. The driver is credited the remainder
   // (fare * (1 - pct/100)) via the wallet ledger inside the completion transaction.
   platformCommissionPct: parseInt(process.env.PLATFORM_COMMISSION_PCT, 10) || 20,
@@ -39,6 +36,9 @@ const config = Object.freeze({
   // reached over HTTP. These say where it is and how long we wait for it.
   pricingUrl: process.env.PRICING_URL || "http://localhost:3003",
   pricingTimeoutMs: parseInt(process.env.PRICING_TIMEOUT_MS, 10) || 2000,
+  // Trips (+ bidding, scheduled rides) is its own service too (services/trips).
+  tripsUrl: process.env.TRIPS_URL || "http://localhost:3001",
+  tripsTimeoutMs: parseInt(process.env.TRIPS_TIMEOUT_MS, 10) || 5000,
   // The vehicle-class + zone catalog is tiny reference data; we cache it and refresh it this often.
   catalogRefreshMs: parseInt(process.env.CATALOG_REFRESH_MS, 10) || 60_000,
 });

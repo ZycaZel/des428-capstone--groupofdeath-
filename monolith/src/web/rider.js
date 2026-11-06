@@ -1,14 +1,14 @@
-// Rider-facing pages. Every handler calls the same service functions as the JSON API; the router
-// only translates form fields <-> service inputs and does PRG redirects. The shared notifications
+// Rider-facing pages. Trip pages now call the Trips service (src/clients/trips.js) AS the signed-in
+// rider, forwarding their own token; wallet, ratings and notifications are still in this process.
+// The router only translates form fields <-> API inputs and does PRG redirects. The shared notifications
 // page (any actor) lives here too, at /web/notifications to avoid colliding with the JSON API's
 // GET /notifications.
 "use strict";
 
 const express = require("express");
 const asyncHandler = require("../util/asyncHandler");
-const tripsService = require("../modules/trips/service");
-const tripsRepository = require("../modules/trips/repository");
-const biddingService = require("../modules/bidding/service");
+const tripsClient = require("../clients/trips");
+const { extractToken } = require("../middleware/auth");
 const walletService = require("../modules/wallet/service");
 const ratingsService = require("../modules/ratings/service");
 const ratingsRepository = require("../modules/ratings/repository");
@@ -19,6 +19,9 @@ const { requireActor, requireAnyActor, flashRedirect } = require("./helpers");
 
 const router = express.Router();
 const riderOnly = requireActor("rider");
+
+// The Trips service, as the rider who is signed in to this page.
+const tripsAs = (req) => tripsClient.asUser(extractToken(req), req.id);
 
 function num(value) {
   const n = Number(value);
@@ -53,7 +56,7 @@ router.post("/web/trips", riderOnly, asyncHandler(async (req, res) => {
     input.scheduled_at = req.body.scheduled_at;
   }
   try {
-    const { body } = await tripsService.requestTrip(req.auth.sub, input, null, "POST /web/trips", req.id);
+    const body = await tripsAs(req).requestTrip(input);
     return flashRedirect(res, `/my/trips/${body.id}`, {
       type: "success",
       message: `Trip #${body.id} created (${body.status})`,
@@ -63,70 +66,45 @@ router.post("/web/trips", riderOnly, asyncHandler(async (req, res) => {
   }
 }));
 
-router.get("/my/trips", riderOnly, (req, res) => {
+router.get("/my/trips", riderOnly, asyncHandler(async (req, res) => {
   const page = num(req.query.page) || 1;
-  const { items, total } = tripsService.listTrips(req.auth, { page, size: 20 });
+  const { items, total } = await tripsAs(req).listTrips({ page, size: 20 });
   res.render("my_trips", { title: "My trips", trips: items, total });
-});
+}));
 
-router.get("/my/trips/:id", riderOnly, (req, res) => {
+router.get("/my/trips/:id", riderOnly, asyncHandler(async (req, res) => {
   const tripId = parseId(req.params.id, "trip id");
-  const trip = tripsService.getTrip(tripId, req.auth);
-  const bids = trip.ride_type === "bidding" ? biddingService.listBidsForTrip(tripId, req.auth.sub) : [];
+  const trips = tripsAs(req);
+  const trip = await trips.getTrip(tripId);
+  const [bids, reasons] = await Promise.all([
+    trip.ride_type === "bidding" ? trips.listBids(tripId) : [],
+    tripsClient.cancellationReasons("rider", req.id),
+  ]);
   const rated = Boolean(ratingsRepository.findByTripAndRole(tripId, "rider"));
   const vehicleType = vehiclesService.getById(trip.vehicle_type_id);
-  res.render("trip_detail", {
-    title: `Trip #${tripId}`,
-    trip,
-    bids,
-    rated,
-    vehicleType,
-    reasons: tripsRepository.listCancellationReasons("rider"),
-  });
-});
+  res.render("trip_detail", { title: `Trip #${tripId}`, trip, bids, rated, vehicleType, reasons });
+}));
 
-router.post("/my/trips/:id/accept-bid", riderOnly, (req, res) => {
-  const tripId = parseId(req.params.id, "trip id");
-  try {
-    biddingService.acceptBid(tripId, parseId(req.body.bidId, "bid id"), req.auth.sub);
-    return flashRedirect(res, `/my/trips/${tripId}`, { type: "success", message: "Bid accepted" });
-  } catch (err) {
-    return flashRedirect(res, `/my/trips/${tripId}`, { type: "error", message: err.message });
-  }
-});
+// The small POST actions all share one shape: call Trips, flash the outcome, redirect back.
+function tripAction(path, run, successMessage) {
+  router.post(path, riderOnly, asyncHandler(async (req, res) => {
+    const tripId = parseId(req.params.id, "trip id");
+    try {
+      await run(req, tripId);
+      return flashRedirect(res, `/my/trips/${tripId}`, { type: "success", message: successMessage });
+    } catch (err) {
+      return flashRedirect(res, `/my/trips/${tripId}`, { type: "error", message: err.message });
+    }
+  }));
+}
 
-router.post("/my/trips/:id/cancel", riderOnly, (req, res) => {
-  const tripId = parseId(req.params.id, "trip id");
-  try {
-    tripsService.cancelTrip(tripId, req.auth.sub, req.body.reason_code || null);
-    return flashRedirect(res, `/my/trips/${tripId}`, { type: "success", message: "Trip cancelled" });
-  } catch (err) {
-    return flashRedirect(res, `/my/trips/${tripId}`, { type: "error", message: err.message });
-  }
-});
-
-router.post("/my/trips/:id/dispatch", riderOnly, (req, res) => {
-  const tripId = parseId(req.params.id, "trip id");
-  try {
-    tripsService.dispatchTrip(tripId, req.auth.sub);
-    return flashRedirect(res, `/my/trips/${tripId}`, { type: "success", message: "Trip dispatched" });
-  } catch (err) {
-    return flashRedirect(res, `/my/trips/${tripId}`, { type: "error", message: err.message });
-  }
-});
-
-router.post("/my/trips/:id/rate", riderOnly, (req, res) => {
-  const tripId = parseId(req.params.id, "trip id");
-  try {
-    ratingsService.rateTrip(tripId, req.auth.sub, {
-      stars: num(req.body.stars),
-      comment: req.body.comment || undefined,
-    });
-    return flashRedirect(res, `/my/trips/${tripId}`, { type: "success", message: "Thanks for rating" });
-  } catch (err) {
-    return flashRedirect(res, `/my/trips/${tripId}`, { type: "error", message: err.message });
-  }
-});
+tripAction("/my/trips/:id/accept-bid", (req, id) => tripsAs(req).acceptBid(id, parseId(req.body.bidId, "bid id")), "Bid accepted");
+tripAction("/my/trips/:id/cancel", (req, id) => tripsAs(req).cancelTrip(id, req.body.reason_code || null), "Trip cancelled");
+tripAction("/my/trips/:id/dispatch", (req, id) => tripsAs(req).dispatchTrip(id), "Trip dispatched");
+tripAction("/my/trips/:id/rate", (req, id) => ratingsService.rateTrip(id, req.auth.sub, {
+  stars: num(req.body.stars),
+  comment: req.body.comment || undefined,
+}, req.id), "Thanks for rating");
 
 router.get("/my/wallet", riderOnly, (req, res) => {
   const wallet = walletService.getWallet("rider", req.auth.sub);

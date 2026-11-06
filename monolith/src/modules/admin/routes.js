@@ -6,6 +6,7 @@
 "use strict";
 
 const express = require("express");
+const asyncHandler = require("../../util/asyncHandler");
 const { z } = require("zod");
 const { validateBody, validateQuery } = require("../../middleware/validate");
 const { requireAdmin } = require("../../middleware/auth");
@@ -52,12 +53,12 @@ router.get("/admin/drivers", requireAdmin, validateQuery(driverListSchema), (req
   res.status(200).json(items);
 });
 
-router.get("/admin/trips", requireAdmin, validateQuery(tripListSchema), (req, res) => {
-  const { items, total, page } = service.listTrips(req.query);
+router.get("/admin/trips", requireAdmin, validateQuery(tripListSchema), asyncHandler(async (req, res) => {
+  const { items, total, page } = await service.listTrips(req.query, req.id);
   res.set("X-Total-Count", String(total));
   res.set("X-Page", String(page));
   res.status(200).json(items);
-});
+}));
 
 function negotiated(action, redirectTo, successMsg) {
   return (req, res, next) => {

@@ -1,12 +1,12 @@
-// Driver-facing pages. Same service calls as the JSON API, PRG redirects, role-gated to drivers.
+// Driver-facing pages, role-gated to drivers, PRG redirects. Trip and bid pages call the Trips
+// service AS the signed-in driver (forwarding their own token); earnings, withdrawals, documents
+// and ratings are still in this process.
 "use strict";
 
 const express = require("express");
 const asyncHandler = require("../util/asyncHandler");
-const tripsService = require("../modules/trips/service");
-const tripsRepository = require("../modules/trips/repository");
-const biddingService = require("../modules/bidding/service");
-const biddingRepository = require("../modules/bidding/repository");
+const tripsClient = require("../clients/trips");
+const { extractToken } = require("../middleware/auth");
 const walletService = require("../modules/wallet/service");
 const withdrawalsService = require("../modules/withdrawals/service");
 const ratingsService = require("../modules/ratings/service");
@@ -18,6 +18,9 @@ const { requireActor, flashRedirect } = require("./helpers");
 
 const router = express.Router();
 const driverOnly = requireActor("driver");
+
+// The Trips service, as the driver who is signed in to this page.
+const tripsAs = (req) => tripsClient.asUser(extractToken(req), req.id);
 
 function num(value) {
   const n = Number(value);
@@ -41,110 +44,74 @@ router.post("/driver/status", driverOnly, (req, res) => {
   return flashRedirect(res, "/driver", { type: "success", message: `You are now ${status}` });
 });
 
-router.get("/driver/requests", driverOnly, (req, res) => {
+router.get("/driver/requests", driverOnly, asyncHandler(async (req, res) => {
   const driver = driversService.getMe(req.auth.sub);
-  const { items } = tripsService.listAvailable({ page: 1, size: 50 }, req.query.vehicle_type);
-  res.render("driver_requests", { title: "Available work", trips: items, driver });
-});
-
-router.post("/driver/trips/:id/accept", driverOnly, (req, res) => {
-  const tripId = parseId(req.params.id, "trip id");
-  try {
-    tripsService.acceptTrip(tripId, req.auth.sub, null, `POST /driver/trips/${tripId}/accept`);
-    return flashRedirect(res, `/driver/trips/${tripId}`, { type: "success", message: "Trip accepted" });
-  } catch (err) {
-    return flashRedirect(res, "/driver/requests", { type: "error", message: err.message });
-  }
-});
-
-router.post("/driver/trips/:id/bid", driverOnly, (req, res) => {
-  const tripId = parseId(req.params.id, "trip id");
-  try {
-    biddingService.placeBid(tripId, req.auth.sub, {
-      amount_cents: bahtToCents(req.body.amount),
-      note: req.body.note || undefined,
-    });
-    return flashRedirect(res, "/driver/requests", { type: "success", message: "Bid placed" });
-  } catch (err) {
-    return flashRedirect(res, "/driver/requests", { type: "error", message: err.message });
-  }
-});
-
-router.post("/driver/bids/:bidId/withdraw", driverOnly, (req, res) => {
-  const bidId = parseId(req.params.bidId, "bid id");
-  const bid = biddingRepository.findById(bidId);
-  try {
-    if (!bid) throw new Error(`bid ${bidId} not found`);
-    biddingService.withdrawBid(bid.trip_id, bidId, req.auth.sub);
-    return flashRedirect(res, "/driver/requests", { type: "success", message: "Bid withdrawn" });
-  } catch (err) {
-    return flashRedirect(res, "/driver/requests", { type: "error", message: err.message });
-  }
-});
-
-router.get("/driver/trips", driverOnly, (req, res) => {
-  const page = num(req.query.page) || 1;
-  const { items, total } = tripsService.listTrips(req.auth, { page, size: 20 });
-  res.render("driver_trips", { title: "My trips", trips: items, total });
-});
-
-router.get("/driver/trips/:id", driverOnly, (req, res) => {
-  const tripId = parseId(req.params.id, "trip id");
-  const trip = tripsService.getTrip(tripId, req.auth);
-  const rated = Boolean(ratingsRepository.findByTripAndRole(tripId, "driver"));
-  res.render("driver_trip_detail", {
-    title: `Trip #${tripId}`,
-    trip,
-    rated,
-    reasons: tripsRepository.listCancellationReasons("driver"),
-  });
-});
-
-router.post("/driver/trips/:id/start", driverOnly, (req, res) => {
-  const tripId = parseId(req.params.id, "trip id");
-  try {
-    tripsService.startTrip(tripId, req.auth.sub);
-    return flashRedirect(res, `/driver/trips/${tripId}`, { type: "success", message: "Trip started" });
-  } catch (err) {
-    return flashRedirect(res, `/driver/trips/${tripId}`, { type: "error", message: err.message });
-  }
-});
-
-router.post("/driver/trips/:id/complete", driverOnly, asyncHandler(async (req, res) => {
-  const tripId = parseId(req.params.id, "trip id");
-  try {
-    const result = await tripsService.completeTrip(tripId, req.auth.sub, req.id);
-    return flashRedirect(res, `/driver/trips/${tripId}`, {
-      type: "success",
-      message: `Trip completed — ฿${(result.driver_earning_cents / 100).toFixed(2)} earned`,
-    });
-  } catch (err) {
-    return flashRedirect(res, `/driver/trips/${tripId}`, { type: "error", message: err.message });
-  }
+  const trips = await tripsAs(req).listAvailable({ page: 1, size: 50, vehicle_type: req.query.vehicle_type });
+  res.render("driver_requests", { title: "Available work", trips, driver });
 }));
 
-router.post("/driver/trips/:id/cancel", driverOnly, (req, res) => {
-  const tripId = parseId(req.params.id, "trip id");
-  try {
-    tripsService.driverCancelTrip(tripId, req.auth.sub, req.body.reason_code || null);
-    return flashRedirect(res, `/driver/trips/${tripId}`, { type: "success", message: "Trip cancelled" });
-  } catch (err) {
-    return flashRedirect(res, `/driver/trips/${tripId}`, { type: "error", message: err.message });
-  }
-});
+// Small POST actions share one shape: call Trips, flash the outcome, redirect.
+// `back` decides where to go: the trip page, or the list of available work.
+function driverAction(path, run, successMessage, back) {
+  router.post(path, driverOnly, asyncHandler(async (req, res) => {
+    const id = parseId(req.params.id || req.params.bidId, "id");
+    try {
+      const message = await run(req, id);
+      return flashRedirect(res, back.ok(id), { type: "success", message: message || successMessage });
+    } catch (err) {
+      return flashRedirect(res, back.fail(id), { type: "error", message: err.message });
+    }
+  }));
+}
+const toTrip = (id) => `/driver/trips/${id}`;
+const toRequests = () => "/driver/requests";
 
-router.post("/driver/trips/:id/rate", driverOnly, (req, res) => {
+driverAction("/driver/trips/:id/accept", (req, id) => tripsAs(req).acceptTrip(id).then(() => null),
+  "Trip accepted", { ok: toTrip, fail: toRequests });
+
+driverAction("/driver/trips/:id/bid", (req, id) => tripsAs(req).placeBid(id, {
+  amount_cents: bahtToCents(req.body.amount),
+  note: req.body.note || undefined,
+}).then(() => null), "Bid placed", { ok: toRequests, fail: toRequests });
+
+driverAction("/driver/bids/:bidId/withdraw", async (req, bidId) => {
+  const bid = await tripsClient.findBid(bidId, req.id);
+  if (!bid) throw new Error(`bid ${bidId} not found`);
+  await tripsAs(req).withdrawBid(bid.trip_id, bidId);
+  return null;
+}, "Bid withdrawn", { ok: toRequests, fail: toRequests });
+
+router.get("/driver/trips", driverOnly, asyncHandler(async (req, res) => {
+  const page = num(req.query.page) || 1;
+  const { items, total } = await tripsAs(req).listTrips({ page, size: 20 });
+  res.render("driver_trips", { title: "My trips", trips: items, total });
+}));
+
+router.get("/driver/trips/:id", driverOnly, asyncHandler(async (req, res) => {
   const tripId = parseId(req.params.id, "trip id");
-  try {
-    ratingsService.rateTripByDriver(tripId, req.auth.sub, {
-      stars: num(req.body.stars),
-      comment: req.body.comment || undefined,
-    });
-    return flashRedirect(res, `/driver/trips/${tripId}`, { type: "success", message: "Rider rated" });
-  } catch (err) {
-    return flashRedirect(res, `/driver/trips/${tripId}`, { type: "error", message: err.message });
-  }
-});
+  const [trip, reasons] = await Promise.all([
+    tripsAs(req).getTrip(tripId),
+    tripsClient.cancellationReasons("driver", req.id),
+  ]);
+  const rated = Boolean(ratingsRepository.findByTripAndRole(tripId, "driver"));
+  res.render("driver_trip_detail", { title: `Trip #${tripId}`, trip, rated, reasons });
+}));
+
+driverAction("/driver/trips/:id/start", (req, id) => tripsAs(req).startTrip(id).then(() => null),
+  "Trip started", { ok: toTrip, fail: toTrip });
+
+driverAction("/driver/trips/:id/complete", async (req, id) => {
+  const result = await tripsAs(req).completeTrip(id);
+  return `Trip completed — ฿${(result.driver_earning_cents / 100).toFixed(2)} earned`;
+}, "Trip completed", { ok: toTrip, fail: toTrip });
+
+driverAction("/driver/trips/:id/cancel", (req, id) => tripsAs(req).driverCancelTrip(id, req.body.reason_code || null).then(() => null),
+  "Trip cancelled", { ok: toTrip, fail: toTrip });
+
+driverAction("/driver/trips/:id/rate", (req, id) => ratingsService.rateTripByDriver(id, req.auth.sub, {
+  stars: num(req.body.stars),
+  comment: req.body.comment || undefined,
+}, req.id).then(() => null), "Rider rated", { ok: toTrip, fail: toTrip });
 
 router.get("/driver/documents", driverOnly, (req, res) => {
   const { approval_status, documents } = driversService.listDocuments(req.auth.sub);

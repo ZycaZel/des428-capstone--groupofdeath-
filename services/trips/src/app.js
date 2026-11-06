@@ -8,6 +8,8 @@
 //   GET  /internal/trips/:id         one trip (monolith: payments + ratings participant checks)
 //   GET  /internal/trips/:id/events  the trip's lifecycle log (tests, debugging)
 //   GET  /internal/trips             all trips, paged (monolith: admin pages)
+//   GET  /internal/bids/:id          one bid (monolith: the driver's "withdraw bid" button)
+//   GET  /internal/cancellation-reasons?role=rider|driver   (monolith: cancel forms)
 //   POST /internal/scheduler/run     run the scheduled-trip sweep now (tests)
 //   POST /internal/test/reset        wipe tables (tests only, needs ENABLE_TEST_RESET=true)
 "use strict";
@@ -199,6 +201,17 @@ function buildApp() {
   app.get("/internal/trips", validate(paginationSchema, "query"), h(async (req, res) => {
     const { items, total, page } = await service.listAll(req.query);
     res.set("X-Total-Count", String(total)).set("X-Page", String(page)).json(items);
+  }));
+
+  app.get("/internal/bids/:id", h(async (req, res) => {
+    const bid = await repo.findBidById(db.pool, parseId(req.params.id, "bid id"));
+    if (!bid) throw new NotFoundError("bid not found");
+    res.json(service.toPublicBid(bid));
+  }));
+
+  app.get("/internal/cancellation-reasons", h(async (req, res) => {
+    const role = req.query.role === "rider" || req.query.role === "driver" ? req.query.role : null;
+    res.json(await repo.listCancellationReasons(db.pool, role));
   }));
 
   app.post("/internal/scheduler/run", h(async (req, res) => {

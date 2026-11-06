@@ -8,11 +8,13 @@
 #   step 1  PRICING extracted: /pricing/* and /vehicle-types now go to the Pricing
 #           service, which owns the zones + vehicle_types tables in its own Postgres.
 #           The monolith asks Pricing over HTTP instead of reading those tables.
-#   step 2  TRIPS service built and running (stage 1): own Postgres, full trip lifecycle +
-#           bidding + scheduled rides, settles money through the monolith's /internal/ API.
-#           NOT routed yet: nginx still sends /trips to the monolith until the cut-over.
+#   step 2  TRIPS extracted: /trips/* and /drivers/me/bids go to the Trips service, which owns
+#           trips, bids, trip_events (own Postgres). It settles money through the monolith's
+#           /internal/ API; the monolith's web pages call Trips as the signed-in user.
+#           The monolith no longer has any trip tables.
 #
-# Tests:  docker compose run --rm pricing-test     (Pricing service, black-box)
+# Tests:  docker compose run --rm e2e-test         (whole system through the gateway)
+#         docker compose run --rm pricing-test     (Pricing service, black-box)
 #         docker compose run --rm monolith-test    (monolith suite, talks to Pricing)
 #         docker compose run --rm trips-test       (Trips service end-to-end, with monolith + Pricing)
 #
@@ -40,7 +42,7 @@ services:
       pricing:
         condition: service_healthy   # nginx routes /pricing/* and /vehicle-types here
       trips:
-        condition: service_started   # nginx needs this name to exist at start-up
+        condition: service_healthy   # nginx routes /trips/* here
     mem_limit: 64m
     restart: unless-stopped
 
@@ -59,13 +61,17 @@ services:
       PORT: "8080"
       PRICING_URL: http://pricing:3003       # the extracted Pricing service (step 1)
       PRICING_TIMEOUT_MS: "2000"
+      TRIPS_URL: http://trips:3001           # the extracted Trips service (step 2)
+      TRIPS_TIMEOUT_MS: "5000"
     volumes:
       - monolith-data:/app/data   # the SQLite file lives here and survives restarts
     expose:
       - "8080"                    # reachable inside the Docker network only
     depends_on:
       pricing:
-        condition: service_healthy   # trips are priced by the Pricing service
+        condition: service_healthy   # vehicle catalog comes from Pricing
+      trips:
+        condition: service_healthy   # trip pages are served from Trips
     mem_limit: 256m
     restart: unless-stopped
     # healthcheck comes from the monolith's Dockerfile (GET /health)
@@ -220,10 +226,22 @@ services:
       context: ./monolith
       target: test
     environment:
-      PRICING_URL: http://pricing:3003   # the monolith now prices trips through the service
+      PRICING_URL: http://pricing:3003   # vehicle catalog from the real Pricing service
+      # (Trips is faked inside the monolith's own tests: test-helpers/fakeTrips.js)
     depends_on:
       pricing:
         condition: service_healthy
+
+  # The whole system through the gateway, like a browser / the mobile app would use it.
+  e2e-test:
+    profiles: ["test"]
+    build: ./tests/e2e
+    environment:
+      BASE_URL: http://gateway
+      TRIPS_INTERNAL_URL: http://trips:3001
+    depends_on:
+      gateway:
+        condition: service_started
 
   # Area E adds: otel-collector, jaeger, prometheus, grafana
 

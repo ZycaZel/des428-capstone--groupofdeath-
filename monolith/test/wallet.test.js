@@ -6,12 +6,9 @@ const request = require("supertest");
 const { freshApp } = require("../test-helpers/app");
 const { registerAndLoginRider, registerAndLoginDriver } = require("../test-helpers/auth");
 const { getDb } = require("../src/db");
-const paymentsRepository = require("../src/modules/payments/repository");
+const { settle } = require("../test-helpers/settle");
 
 const app = freshApp();
-
-const PICKUP = { pickup_addr: "Terminal 21, Sukhumvit", pickup_lat: 13.7367, pickup_lng: 100.5626 };
-const DROPOFF = { dropoff_addr: "Silom Complex", dropoff_lat: 13.7278, dropoff_lng: 100.5341 };
 
 function auth(token) {
   return { Authorization: `Bearer ${token}` };
@@ -36,17 +33,6 @@ function lastBalanceAfter(accountType, accountId) {
   return row ? row.balance_after : 0;
 }
 
-async function runTrip(rider, driver, vehicleType) {
-  const requested = await request(app)
-    .post("/trips")
-    .set(auth(rider.token))
-    .send({ ...PICKUP, ...DROPOFF, vehicle_type: vehicleType });
-  const tripId = requested.body.id;
-  await request(app).post(`/trips/${tripId}/accept`).set(auth(driver.token));
-  await request(app).post(`/trips/${tripId}/start`).set(auth(driver.token));
-  const completed = await request(app).post(`/trips/${tripId}/complete`).set(auth(driver.token));
-  return { tripId, completed: completed.body };
-}
 
 test("topup credits the wallet; balance equals the ledger sum", async () => {
   const rider = await registerAndLoginRider(app);
@@ -88,18 +74,20 @@ test("topup is idempotent under a repeated Idempotency-Key", async () => {
   assert.equal(wallet.body.entries.length, 1);
 });
 
-test("completion credits the driver = round(fare * 0.8) in the completion tx", async () => {
+test("settling a completed trip credits the driver round(fare * 0.8) in the same transaction", async () => {
   const rider = await registerAndLoginRider(app);
   const driver = await registerAndLoginDriver(app);
 
-  const { tripId, completed } = await runTrip(rider, driver, "economy");
-  const expectedEarning = Math.round(completed.trip.fare_cents * 0.8);
-  assert.equal(completed.driver_earning_cents, expectedEarning);
+  const { tripId, status, body } = await settle(app, { riderId: rider.id, driverId: driver.id, fareCents: 12345 });
+  assert.equal(status, 201);
+  const expectedEarning = Math.round(12345 * 0.8);
+  assert.equal(body.driver_earning_cents, expectedEarning);
+  assert.equal(body.payment.status, "charged");
+  assert.equal(body.payment.amount_cents, 12345);
 
   const earnings = await request(app).get("/drivers/me/earnings").set(auth(driver.token));
   assert.equal(earnings.status, 200);
   assert.equal(earnings.body.balance_cents, expectedEarning);
-
   const earningEntry = earnings.body.entries.find((e) => e.reason === "trip_earning");
   assert.ok(earningEntry, "expected a trip_earning ledger row");
   assert.equal(earningEntry.ref_type, "trip");
@@ -107,29 +95,28 @@ test("completion credits the driver = round(fare * 0.8) in the completion tx", a
   assert.equal(earningEntry.amount_cents, expectedEarning);
 });
 
+test("settling the same trip twice charges and credits ONCE (keyed by trip id)", async () => {
+  const rider = await registerAndLoginRider(app);
+  const driver = await registerAndLoginDriver(app);
+  const first = await settle(app, { riderId: rider.id, driverId: driver.id, fareCents: 5000 });
+  const again = await settle(app, { riderId: rider.id, driverId: driver.id, fareCents: 5000, tripId: first.tripId });
+  assert.equal(first.status, 201);
+  assert.equal(again.status, 200);
+  assert.equal(again.body.payment.id, first.body.payment.id);
+  assert.equal(ledgerSum("driver", driver.id), Math.round(5000 * 0.8), "credited exactly once");
+});
+
 test("cancelling a charged trip refunds the rider's ledger", async () => {
   const rider = await registerAndLoginRider(app);
   const driver = await registerAndLoginDriver(app);
+  const { tripId, body } = await settle(app, { riderId: rider.id, driverId: driver.id, fareCents: 4321 });
 
-  const requested = await request(app)
-    .post("/trips")
-    .set(auth(rider.token))
-    .send({ ...PICKUP, ...DROPOFF });
-  const tripId = requested.body.id;
-  await request(app).post(`/trips/${tripId}/accept`).set(auth(driver.token));
-
-  // Construct a pre-charged payment, then cancel — the refund must land on the rider's ledger.
-  paymentsRepository.insertPayment({
-    tripId,
-    riderId: rider.id,
-    amountCents: 4321,
-    status: "charged",
-    providerRef: "SIM-TEST-PREAUTH",
-  });
-
-  const cancelled = await request(app).post(`/trips/${tripId}/cancel`).set(auth(rider.token));
+  const cancelled = await request(app)
+    .post("/internal/trip-cancellations")
+    .send({ trip_id: tripId, rider_id: rider.id, driver_id: driver.id, cancelled_by: "rider" });
   assert.equal(cancelled.status, 200);
-  assert.ok(cancelled.body.refunded_payment);
+  assert.equal(cancelled.body.refunded_payment.id, body.payment.id);
+  assert.equal(cancelled.body.refunded_payment.status, "refunded");
 
   const wallet = await request(app).get("/wallet").set(auth(rider.token));
   assert.equal(wallet.body.balance_cents, 4321);
@@ -142,9 +129,8 @@ test("reconciliation invariant: last(balance_after) === SUM(±amount) === API ba
   const rider = await registerAndLoginRider(app);
   const driver = await registerAndLoginDriver(app);
 
-  // A mixed sequence across two completed trips (driver credited each time).
-  await runTrip(rider, driver, "economy");
-  await runTrip(rider, driver, "premium");
+  await settle(app, { riderId: rider.id, driverId: driver.id, fareCents: 9100 });
+  await settle(app, { riderId: rider.id, driverId: driver.id, fareCents: 14560 });
 
   const sum = ledgerSum("driver", driver.id);
   assert.ok(sum > 0);

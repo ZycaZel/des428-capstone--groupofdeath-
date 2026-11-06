@@ -167,6 +167,16 @@ async function findCancellationReason(q, slug) {
   return one(await q.query("SELECT * FROM cancellation_reasons WHERE slug = $1", [slug]));
 }
 
+async function listCancellationReasons(q, role) {
+  if (role) {
+    return (await q.query(
+      "SELECT * FROM cancellation_reasons WHERE active = 1 AND applies_to IN ($1, 'both') ORDER BY id",
+      [role]
+    )).rows;
+  }
+  return (await q.query("SELECT * FROM cancellation_reasons WHERE active = 1 ORDER BY id")).rows;
+}
+
 // ---- bids -----------------------------------------------------------------------------------
 
 const BID_COLS = "id, trip_id, driver_id, amount_cents, note, status, created_at";
@@ -248,7 +258,7 @@ module.exports = {
   insertTrip, findById, listForRider, countForRider, listForDriver, countForDriver, listAvailable,
   listAll, countAll, acceptAtomic, matchFromBidding, dispatchScheduledAtomic, listDueScheduled,
   startAtomic, completeAtomic, cancelByRiderAtomic, cancelByDriverAtomic, insertEvent, listEvents,
-  findCancellationReason, insertBid, findBidById, listBidsForTrip, listBidsForDriver,
+  findCancellationReason, listCancellationReasons, insertBid, findBidById, listBidsForTrip, listBidsForDriver,
   countBidsForDriver, acceptBidAtomic, listOtherPendingDrivers, rejectOtherBids, withdrawBidAtomic,
   findIdempotencyKey, saveIdempotencyKey,
 };
