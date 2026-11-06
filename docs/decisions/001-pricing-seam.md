@@ -30,7 +30,7 @@ Status: done (step 1). Owner: Area A.
 - The monolith source no longer reads or writes `zones` or `vehicle_types` (both tables are dropped from its schema).
 - With Pricing stopped: login, wallet and trip list still work; requesting a trip and the home page return 503.
 - Baseline before extraction (`docs/evidence/baseline-...md`): create trip p50 = 2.3 ms, p95 = 3.0 ms.
-- After extraction (`node scripts/measure-baseline.js 50 after-pricing`): create trip p50 = ___ ms, p95 = ___ ms; complete p50 = ___ ms.
+- After extraction (`node scripts/measure-baseline.js 50 after-pricing`): create trip p50 = 3.7 ms, p95 = 5.8 ms; complete p50 = 3.7 ms.
 
 ## Things we decided on the way (be ready to explain each)
 

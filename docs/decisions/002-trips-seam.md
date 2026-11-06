@@ -51,8 +51,8 @@ integers, no foreign keys, because those rows live in other databases.
   admin list), `/internal/` hidden, bad tokens refused by Trips itself.
 - Monolith's own tests: 40 pass (trip/bidding/scheduled tests moved to Trips; the rest use
   `/internal/settlements` and a small fake Trips for trip lookups).
-- After the cut-over (`node scripts/measure-baseline.js 50 after-trips`): create p50 = ___ ms,
-  accept p50 = ___ ms, complete p50 = ___ ms, whole trip p50 = ___ ms (baseline: 8.7 ms).
+- After the cut-over (`node scripts/measure-baseline.js 50 after-trips`): create p50 = 4.8 ms,
+  accept p50 = 4.4 ms, complete p50 = 6.3 ms, whole trip p50 = 18.9 ms (baseline: 8.7 ms).
 - Trips end-to-end tests: 22 pass (`docker compose run --rm trips-test`) - the monolith's own
   trips / bidding / scheduled tests, ported, plus checks that the money landed in the monolith.
 - Both single-winner races still hold on Postgres: two drivers accepting one trip -> one 200, one 409;
