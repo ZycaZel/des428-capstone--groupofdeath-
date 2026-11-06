@@ -13,7 +13,8 @@ async function waitForDb(attempts = 30) {
       await db.ping();
       return;
     } catch (err) {
-      console.log(JSON.stringify({ level: "warn", service: "pricing", msg: "database not ready", attempt: i }));
+      // Log WHY (wrong password, wrong host, not started yet...), not just that it failed.
+      console.log(JSON.stringify({ level: "warn", service: "pricing", msg: "database not ready", attempt: i, err: err.message }));
       await new Promise((r) => setTimeout(r, 1000));
     }
   }

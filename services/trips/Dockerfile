@@ -1,5 +1,5 @@
-# Trips service image: small Node image, production deps only, non-root user.
-FROM node:20-slim
+# Trips service image: Node 20, production deps only, non-root user.
+FROM node:20-slim AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
 COPY package.json ./
@@ -7,4 +7,15 @@ RUN npm install --omit=dev
 COPY src ./src
 USER node
 EXPOSE 3001
+HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=5 \
+  CMD node -e "require('http').get('http://127.0.0.1:3001/ready', r => process.exit(r.statusCode===200?0:1)).on('error', () => process.exit(1))"
 CMD ["node", "src/server.js"]
+
+# Test image: black-box tests against the running stack (docker compose run --rm trips-test).
+FROM node:20-slim AS test
+WORKDIR /app
+COPY package.json ./
+RUN npm install
+COPY src ./src
+COPY test ./test
+CMD ["npm", "test"]

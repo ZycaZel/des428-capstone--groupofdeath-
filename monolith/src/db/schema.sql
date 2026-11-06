@@ -117,55 +117,14 @@ CREATE INDEX idx_drivers_approval ON drivers(approval_status);
 -- ---------------------------------------------------------------------------------------------
 -- MOVED to the Pricing service. trips.zone_id holds Pricing's zone id.
 
--- ---------------------------------------------------------------------------------------------
--- Trips — the core + the extraction seam. First id after a fresh seed is primed via
--- sqlite_sequence in seed.js so a freshly booted stack always hands out 7001 first.
---
--- One aggregate carries every ride flavour: instant (status 'requested'), bidding (status
--- 'bidding', a rider names a max fare and drivers bid under it), and scheduled (status
--- 'scheduled', dispatched to 'requested' when due). Accepting a bid flips a 'bidding' trip to the
--- normal 'matched' state and it re-joins the existing matched -> enroute -> completed lifecycle.
--- No parallel "ride_requests" table — one lifecycle, one seam.
--- ---------------------------------------------------------------------------------------------
-CREATE TABLE trips (
-  id                 INTEGER PRIMARY KEY AUTOINCREMENT,
-  rider_id           INTEGER NOT NULL REFERENCES riders(id),
-  driver_id          INTEGER REFERENCES drivers(id),
-  pickup_addr        TEXT NOT NULL,
-  pickup_lat         REAL NOT NULL,
-  pickup_lng         REAL NOT NULL,
-  dropoff_addr       TEXT NOT NULL,
-  dropoff_lat        REAL NOT NULL,
-  dropoff_lng        REAL NOT NULL,
-  zone_id            INTEGER NOT NULL,             -- Pricing service id (no FK: other database)
-  vehicle_type_id    INTEGER NOT NULL,             -- Pricing service id (no FK: other database)
-  ride_type          TEXT NOT NULL DEFAULT 'instant' CHECK (ride_type IN ('instant', 'bidding')),
-  status             TEXT NOT NULL DEFAULT 'requested'
-                       CHECK (status IN ('scheduled', 'bidding', 'requested', 'matched',
-                                         'enroute', 'completed', 'cancelled')),
-  distance_km        REAL NOT NULL,
-  fare_cents         INTEGER,
-  max_fare_cents     INTEGER,               -- set only when ride_type = 'bidding'
-  scheduled_at       TEXT,                  -- ISO; set only for scheduled rides
-  cancelled_by       TEXT CHECK (cancelled_by IN ('rider', 'driver')),
-  cancel_reason_code TEXT,                  -- FK-by-value to cancellation_reasons.slug (nullable)
-  cancelled_at       TEXT,
-  requested_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  matched_at         TEXT,
-  completed_at       TEXT
-);
-CREATE INDEX idx_trips_rider_id ON trips(rider_id);
-CREATE INDEX idx_trips_driver_id ON trips(driver_id);
-CREATE INDEX idx_trips_status ON trips(status);
-CREATE INDEX idx_trips_ride_type ON trips(ride_type);
-CREATE INDEX idx_trips_scheduled ON trips(scheduled_at) WHERE status = 'scheduled';
+-- trips: MOVED to the Trips service (services/trips, its own Postgres). 
 
 -- ---------------------------------------------------------------------------------------------
 -- Payments — simulated provider, no real gateway.
 -- ---------------------------------------------------------------------------------------------
 CREATE TABLE payments (
   id            INTEGER PRIMARY KEY,
-  trip_id       INTEGER NOT NULL REFERENCES trips(id),
+  trip_id       INTEGER NOT NULL,                 -- Trips service id (no FK: other database)
   rider_id      INTEGER NOT NULL REFERENCES riders(id),
   amount_cents  INTEGER NOT NULL,
   status        TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'charged', 'refunded')),
@@ -182,7 +141,7 @@ CREATE INDEX idx_payments_trip_id ON payments(trip_id);
 -- ---------------------------------------------------------------------------------------------
 CREATE TABLE ratings (
   id            INTEGER PRIMARY KEY,
-  trip_id       INTEGER NOT NULL REFERENCES trips(id),
+  trip_id       INTEGER NOT NULL,                 -- Trips service id (no FK: other database)
   rider_id      INTEGER NOT NULL REFERENCES riders(id),
   driver_id     INTEGER NOT NULL REFERENCES drivers(id),
   reviewer_role TEXT NOT NULL DEFAULT 'rider' CHECK (reviewer_role IN ('rider', 'driver')),
@@ -216,22 +175,7 @@ CREATE TABLE wallet_ledger (
 );
 CREATE INDEX idx_wallet_ledger_account ON wallet_ledger(account_type, account_id, id);
 
--- ---------------------------------------------------------------------------------------------
--- Bids — a driver's offer on a 'bidding' trip. One live bid per driver per trip.
--- ---------------------------------------------------------------------------------------------
-CREATE TABLE bids (
-  id           INTEGER PRIMARY KEY AUTOINCREMENT,
-  trip_id      INTEGER NOT NULL REFERENCES trips(id),
-  driver_id    INTEGER NOT NULL REFERENCES drivers(id),
-  amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
-  note         TEXT,
-  status       TEXT NOT NULL DEFAULT 'pending'
-                 CHECK (status IN ('pending', 'accepted', 'rejected', 'withdrawn')),
-  created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  UNIQUE (trip_id, driver_id)
-);
-CREATE INDEX idx_bids_trip ON bids(trip_id);
-CREATE INDEX idx_bids_driver ON bids(driver_id);
+-- bids: MOVED to the Trips service (services/trips, its own Postgres). 
 
 -- ---------------------------------------------------------------------------------------------
 -- Withdrawals — a driver cashing out earnings. The hold (a ledger debit) is placed at request
@@ -277,17 +221,7 @@ CREATE TABLE driver_documents (
 );
 CREATE INDEX idx_driver_documents_driver ON driver_documents(driver_id);
 
--- ---------------------------------------------------------------------------------------------
--- Cancellation reasons — a small structured catalog, phase-checked at cancel time.
--- ---------------------------------------------------------------------------------------------
-CREATE TABLE cancellation_reasons (
-  id         INTEGER PRIMARY KEY,
-  slug       TEXT NOT NULL UNIQUE,
-  label      TEXT NOT NULL,
-  applies_to TEXT NOT NULL CHECK (applies_to IN ('rider', 'driver', 'both')),
-  phase      TEXT NOT NULL CHECK (phase IN ('before_start', 'after_start', 'any')),
-  active     INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
-);
+-- cancellation_reasons: MOVED to the Trips service (services/trips, its own Postgres). 
 
 -- ---------------------------------------------------------------------------------------------
 -- events — THE working outbox (distinct from trip_events). Every NEW async concern writes a row
@@ -321,19 +255,7 @@ CREATE TABLE notifications (
 );
 CREATE INDEX idx_notifications_recipient ON notifications(recipient_role, recipient_id);
 
--- ---------------------------------------------------------------------------------------------
--- trip_events — the in-monolith domain-event log. The outbox precursor: every trip state change
--- writes its event here in the SAME transaction as the change. Nothing publishes these anywhere;
--- that is deliberately left for a later course week. UNTOUCHED — do not wire a relay onto it.
--- ---------------------------------------------------------------------------------------------
-CREATE TABLE trip_events (
-  id            INTEGER PRIMARY KEY,
-  trip_id       INTEGER NOT NULL REFERENCES trips(id),
-  type          TEXT NOT NULL,
-  payload_json  TEXT NOT NULL,
-  created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-);
-CREATE INDEX idx_trip_events_trip_id ON trip_events(trip_id);
+-- trip_events: MOVED to the Trips service (services/trips, its own Postgres). 
 
 -- ---------------------------------------------------------------------------------------------
 -- Idempotency — a repeated Idempotency-Key on the same endpoint replays the stored response

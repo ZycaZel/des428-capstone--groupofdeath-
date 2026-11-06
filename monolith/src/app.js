@@ -24,13 +24,13 @@ const { viewActor, flash, attachUnread } = require("./web/helpers");
 // JSON API routers (the original six contexts + the enrichment modules).
 const accountsRoutes = require("./modules/accounts/routes");
 const driversRoutes = require("./modules/drivers/routes");
-const tripsRoutes = require("./modules/trips/routes");
-const biddingRoutes = require("./modules/bidding/routes");
+const ratingsRoutes = require("./modules/ratings/routes"); // POST /trips/:id/rating, /driver-rating
 const paymentsRoutes = require("./modules/payments/routes");
 const walletRoutes = require("./modules/wallet/routes");
 const withdrawalsRoutes = require("./modules/withdrawals/routes");
 const notificationsRoutes = require("./modules/notifications/routes");
 const adminRoutes = require("./modules/admin/routes");
+const internalRoutes = require("./internal/routes");
 
 // Server-rendered web routers (the EJS UI).
 const webRiderRoutes = require("./web/rider");
@@ -86,6 +86,10 @@ function buildApp() {
   });
   app.use((req, res, next) => {
     if (req.path === "/health" || req.path === "/ready") return next();
+    // Service-to-service calls (the Trips service settling trips, checking drivers) all arrive from
+    // ONE container IP; limiting them like the public would throttle every rider at once.
+    // /internal/ is unreachable from outside (nginx returns 404 for it).
+    if (req.path.startsWith("/internal/")) return next();
     return limiter(req, res, next);
   });
 
@@ -115,13 +119,13 @@ function buildApp() {
 
   app.use(accountsRoutes);
   app.use(driversRoutes);
-  app.use(tripsRoutes);
-  app.use(biddingRoutes);
+  app.use(ratingsRoutes); // trips + bidding routes moved to the Trips service (services/trips)
   app.use(paymentsRoutes);
   app.use(walletRoutes);
   app.use(withdrawalsRoutes);
   app.use(notificationsRoutes);
   app.use(adminRoutes);
+  app.use(internalRoutes); // service-to-service only (nginx blocks /internal/ from outside)
 
   // Server-rendered UI (mounted after the API; page routes are namespaced to avoid collisions).
   app.use(attachUnread); // nav unread-notification badge for browser actors

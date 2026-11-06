@@ -7,11 +7,9 @@ const { freshApp } = require("../test-helpers/app");
 const { registerAndLoginRider, registerAndLoginDriver } = require("../test-helpers/auth");
 const { getDb } = require("../src/db");
 const { SEED_PASSWORD, ADMIN_EMAIL } = require("../src/db/seed");
+const { settle } = require("../test-helpers/settle");
 
 const app = freshApp();
-
-const PICKUP = { pickup_addr: "Terminal 21, Sukhumvit", pickup_lat: 13.7367, pickup_lng: 100.5626 };
-const DROPOFF = { dropoff_addr: "Silom Complex", dropoff_lat: 13.7278, dropoff_lng: 100.5341 };
 
 function auth(token) {
   return { Authorization: `Bearer ${token}` };
@@ -25,17 +23,11 @@ async function adminToken() {
   return res.body.token;
 }
 
-// Earn some balance for a fresh driver by completing a trip; returns the earning.
+// Earn some balance for a fresh driver: a settled trip, exactly what completing one in the Trips
+// service does to the monolith's books. Returns the earning.
 async function earn(rider, driver) {
-  const requested = await request(app)
-    .post("/trips")
-    .set(auth(rider.token))
-    .send({ ...PICKUP, ...DROPOFF });
-  const tripId = requested.body.id;
-  await request(app).post(`/trips/${tripId}/accept`).set(auth(driver.token));
-  await request(app).post(`/trips/${tripId}/start`).set(auth(driver.token));
-  const completed = await request(app).post(`/trips/${tripId}/complete`).set(auth(driver.token));
-  return completed.body.driver_earning_cents;
+  const { body } = await settle(app, { riderId: rider.id, driverId: driver.id, fareCents: 10000 });
+  return body.driver_earning_cents;
 }
 
 function driverBalance(driverId) {
