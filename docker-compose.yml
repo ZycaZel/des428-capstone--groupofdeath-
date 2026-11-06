@@ -1,0 +1,172 @@
+# =============================================================================
+# DES428 capstone - Bangkok Ride migration
+# ONE command boots everything:   docker compose up --build
+# Reset to first boot:            docker compose down -v
+#
+# Step 0 of the migration ("strangler fig"): nginx sits in front and sends
+# EVERY request to the untouched monolith. Trips and Payments services boot
+# but receive no traffic yet. We move routes to them one at a time later.
+#
+# Secrets come from environment variables (.env, never committed).
+# Copy .env.example to .env before the first run.
+#
+# Memory: limits below add up to about 2.6 GB, leaving room inside the
+# brief's 8 GB for the observability stack (Area E) added later.
+# =============================================================================
+
+services:
+
+  # ---------------------------------------------------------------------------
+  # GATEWAY - the only port users and the mobile app talk to.
+  # ---------------------------------------------------------------------------
+  gateway:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:80"                 # users keep using http://localhost:8080, same as before
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro   # our routing rules, read-only
+    depends_on:
+      monolith:
+        condition: service_healthy   # don't accept traffic until the monolith is up
+      trips:
+        condition: service_started   # nginx needs these names to exist at start-up
+      payments:
+        condition: service_started
+    mem_limit: 64m
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # MONOLITH - bangkok-ride exactly as given, built from its own Dockerfile.
+  # Not published on a host port any more: everything goes through the gateway.
+  # ---------------------------------------------------------------------------
+  monolith:
+    build:
+      context: ./monolith
+      target: runtime             # the slim, non-root stage of its Dockerfile
+    environment:
+      # TODO(A): check the monolith's README / src/config for the real variable
+      # names it reads (JWT secret, DB path, port) and list them here.
+      JWT_SECRET: ${MONOLITH_JWT_SECRET:?set MONOLITH_JWT_SECRET in .env}
+      NODE_ENV: production
+    volumes:
+      - monolith-data:/app/data   # the SQLite file lives here and survives restarts
+    expose:
+      - "8080"                    # reachable inside the Docker network only
+    mem_limit: 256m
+    restart: unless-stopped
+    # healthcheck comes from the monolith's Dockerfile (GET /health)
+
+  # ---------------------------------------------------------------------------
+  # TRIPS SERVICE (seam 1) - new Express service, its own Postgres.
+  # Step 0: only a /health stub; no traffic routed to it yet.
+  # ---------------------------------------------------------------------------
+  trips:
+    build: ./services/trips
+    environment:
+      PORT: "3001"
+      DATABASE_URL: postgres://trips:${TRIPS_DB_PASSWORD:?set TRIPS_DB_PASSWORD in .env}@trips-db:5432/trips
+    expose:
+      - "3001"
+    depends_on:
+      trips-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3001/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    mem_limit: 256m
+    restart: unless-stopped
+
+  trips-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: trips
+      POSTGRES_USER: trips
+      POSTGRES_PASSWORD: ${TRIPS_DB_PASSWORD:?set TRIPS_DB_PASSWORD in .env}
+    volumes:
+      - trips-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trips -d trips"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 256m
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # PAYMENTS + WALLET SERVICE (seam 2) - new Express service, its own Postgres.
+  # ---------------------------------------------------------------------------
+  payments:
+    build: ./services/payments
+    environment:
+      PORT: "3002"
+      DATABASE_URL: postgres://payments:${PAYMENTS_DB_PASSWORD:?set PAYMENTS_DB_PASSWORD in .env}@payments-db:5432/payments
+    expose:
+      - "3002"
+    depends_on:
+      payments-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3002/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    mem_limit: 256m
+    restart: unless-stopped
+
+  payments-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: payments
+      POSTGRES_USER: payments
+      POSTGRES_PASSWORD: ${PAYMENTS_DB_PASSWORD:?set PAYMENTS_DB_PASSWORD in .env}
+    volumes:
+      - payments-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U payments -d payments"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 256m
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # KEYCLOAK - identity provider (Area B). Dev mode, admin console on :8081.
+  # ---------------------------------------------------------------------------
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: start-dev
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:?set KEYCLOAK_ADMIN_USER in .env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in .env}
+      KC_HTTP_PORT: "8081"
+    ports:
+      - "8081:8081"
+    mem_limit: 768m
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # RABBITMQ - message broker (Area C). Management UI on :15672.
+  # ---------------------------------------------------------------------------
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?set RABBITMQ_USER in .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
+    ports:
+      - "15672:15672"             # management UI for us; 5672 stays internal
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 384m
+    restart: unless-stopped
+
+  # Area E adds: otel-collector, jaeger, prometheus, grafana
+
+volumes:
+  monolith-data:
+  trips-db-data:
+  payments-db-data:
