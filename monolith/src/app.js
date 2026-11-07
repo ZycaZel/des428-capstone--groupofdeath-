@@ -31,6 +31,7 @@ const withdrawalsRoutes = require("./modules/withdrawals/routes");
 const notificationsRoutes = require("./modules/notifications/routes");
 const adminRoutes = require("./modules/admin/routes");
 const internalRoutes = require("./internal/routes");
+const { requireServiceToken } = require("./middleware/serviceAuth");
 
 // Server-rendered web routers (the EJS UI).
 const webRiderRoutes = require("./web/rider");
@@ -125,6 +126,8 @@ function buildApp() {
   app.use(withdrawalsRoutes);
   app.use(notificationsRoutes);
   app.use(adminRoutes);
+  // Area B: nginx hides /internal/ from outside, AND every call must carry a trips-service token.
+  app.use("/internal", requireServiceToken);
   app.use(internalRoutes); // service-to-service only (nginx blocks /internal/ from outside)
 
   // Server-rendered UI (mounted after the API; page routes are namespaced to avoid collisions).

@@ -6,7 +6,30 @@ const config = require("../config");
 const { callJson } = require("./http");
 const { ForbiddenError, NotFoundError } = require("../errors");
 
-const call = (method, path, body, requestId) => callJson("monolith", config.monolithUrl, method, path, body, requestId);
+const { createServiceTokenSource } = require("./serviceToken");
+const { UnavailableError } = require("../errors");
+
+// Area B: Trips calls the monolith's /internal API as itself (Keycloak client "trips-service",
+// aud=monolith-api). The monolith checks the token; nginx hiding /internal/ is no longer the only guard.
+const serviceToken = createServiceTokenSource({ ...config.serviceClient, timeoutMs: config.httpTimeoutMs });
+
+async function call(method, path, body, requestId) {
+  let token;
+  try {
+    token = await serviceToken();
+  } catch (err) {
+    console.error(JSON.stringify({ level: "error", service: "trips", msg: "could not get a service token from Keycloak", requestId, err: err.message }));
+    throw new UnavailableError("monolith unavailable");
+  }
+  try {
+    return await callJson("monolith", config.monolithUrl, method, path, body, requestId, token);
+  } catch (err) {
+    if (err.tokenRejected === undefined) throw err;
+    // Our cached token was refused (e.g. Keycloak restarted with new keys): get a fresh one, try once more.
+    serviceToken.invalidate();
+    return callJson("monolith", config.monolithUrl, method, path, body, requestId, await serviceToken());
+  }
+}
 
 // The authorization gate: an unapproved driver may not accept or bid (403), exactly as before.
 async function assertDriverApproved(driverId, requestId) {

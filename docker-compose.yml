@@ -245,6 +245,8 @@ services:
     environment:
       TRIPS_URL: http://trips:3001
       MONOLITH_URL: http://monolith:8080
+      KEYCLOAK_TOKEN_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/token
+      TRIPS_CLIENT_SECRET: ${TRIPS_CLIENT_SECRET:?set TRIPS_CLIENT_SECRET in .env}
     depends_on:
       trips:
         condition: service_healthy
@@ -263,6 +265,7 @@ services:
       KEYCLOAK_ISSUER: http://localhost:8081/realms/bangkok-ride
       KEYCLOAK_JWKS_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/certs
       KEYCLOAK_ADMIN_URL: http://keycloak:8081/admin/realms/bangkok-ride
+      TRIPS_CLIENT_SECRET: ${TRIPS_CLIENT_SECRET:?set TRIPS_CLIENT_SECRET in .env}
       # (Trips is faked inside the monolith's own tests: test-helpers/fakeTrips.js)
     depends_on:
       pricing:
