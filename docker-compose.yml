@@ -180,6 +180,7 @@ services:
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"     # services may still call it as keycloak:8081
       # Read by the ${MONOLITH_CLIENT_SECRET} placeholder in the realm file at import time.
       MONOLITH_CLIENT_SECRET: ${MONOLITH_CLIENT_SECRET:?set MONOLITH_CLIENT_SECRET in .env}
+      TRIPS_CLIENT_SECRET: ${TRIPS_CLIENT_SECRET:?set TRIPS_CLIENT_SECRET in .env}
     volumes:
       - ./keycloak:/opt/keycloak/data/import:ro   # bangkok-ride realm, imported on first boot
     ports:
