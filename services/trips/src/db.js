@@ -1,6 +1,5 @@
 // The Trips service's OWN database (PostgreSQL). It owns: trips, bids, trip_events,
-// cancellation_reasons, idempotency_keys. Nothing else reads or writes them.
-//
+// cancellation_reasons, idempotency_keys, completion_sagas. Nothing else reads or writes them.
 // Timestamps are stored as ISO-8601 TEXT written by the app (not DB defaults), so the JSON this
 // service returns is byte-for-byte the shape the monolith used to return.
 // rider_id / driver_id are monolith ids and zone_id / vehicle_type_id are Pricing ids: plain
@@ -84,6 +83,23 @@ const SCHEMA = [
      status_code   INTEGER NOT NULL,
      created_at    TEXT NOT NULL
    )`,
+     // One row per trip completion: the saga's own state, so a crash or a down service never leaves
+  // a rider charged for a trip that is not completed (or refunded). Moves only forward, one
+  // conditional UPDATE per step (see repository.moveSaga).
+  `CREATE TABLE IF NOT EXISTS completion_sagas (
+     trip_id         INTEGER PRIMARY KEY REFERENCES trips(id),
+     rider_id        INTEGER NOT NULL,
+     driver_id       INTEGER NOT NULL,
+     fare_cents      INTEGER NOT NULL,
+     state           TEXT NOT NULL
+                       CHECK (state IN ('started', 'settled', 'completed', 'compensating', 'refunded')),
+     settlement_json TEXT,
+     attempts        INTEGER NOT NULL DEFAULT 0,
+     last_error      TEXT,
+     created_at      TEXT NOT NULL,
+     updated_at      TEXT NOT NULL
+   )`,
+  "CREATE INDEX IF NOT EXISTS idx_completion_sagas_state ON completion_sagas(state)",
 ];
 
 // Same rows as the monolith's seed (src/db/seed.js CANCELLATION_REASONS), fixed ids.
@@ -143,6 +159,7 @@ async function resetForTests() {
   await pool.query("DELETE FROM idempotency_keys");
   await pool.query("DELETE FROM trip_events");
   await pool.query("DELETE FROM bids");
+  await pool.query("DELETE FROM completion_sagas");
   await pool.query("DELETE FROM trips");
 }
 
