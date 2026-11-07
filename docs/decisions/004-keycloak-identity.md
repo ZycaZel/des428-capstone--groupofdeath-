@@ -7,12 +7,12 @@ Owner: Area B.
 |---|---|---|
 | 1 | Trips verifies Keycloak RS256 tokens itself (JWKS signature, exp, iss, aud); legacy HS256 behind a temporary switch | 32cca67 |
 | 2 | Pricing `/internal/*` needs a service token; monolith and Trips call it with client-credentials tokens | 33560f4, 226a8a8 |
-| 3 | Monolith signs users in through Keycloak (5-min access token + refresh token); registration creates the Keycloak user | d7f8375, 41d837d |
-| 4 | Monolith `/internal/*` needs a trips-service token | 5e15450 |
-| 5 | Trips `/internal/*` needs a monolith token | 817aba0 |
-| 6 | Tokens never written to the monolith's logs | 17dd467 |
-| 7 | `scripts/beat3-auth-rejection.sh` + evidence; latency before vs after | 68adacd, 16cdf75 |
-| 8 | Legacy HS256 path and the shared `JWT_SECRET` removed | 897bcbc |
+| 3 | Monolith signs users in through Keycloak (5-min access token + refresh token); registration creates the Keycloak user | d7f8375, c95f910 |
+| 4 | Monolith `/internal/*` needs a trips-service token | 70ea86c |
+| 5 | Trips `/internal/*` needs a monolith token | 4580e39 |
+| 6 | Tokens never written to the monolith's logs | 5586e32 |
+| 7 | `scripts/beat3-auth-rejection.sh` + evidence; latency before vs after | e5de374, 009620b |
+| 8 | Legacy HS256 path and the shared `JWT_SECRET` removed | 86cd755 |
 
 ## Who is who (realm `bangkok-ride`, file `keycloak/bangkok-ride-realm.json`)
 
@@ -53,7 +53,7 @@ Every service checks the token itself, with Keycloak's public keys (JWKS, cached
 - Latency, same machine and method, 50 trips x 3 runs (`docs/evidence/area-b-latency-2026-11-07.md`):
   whole-trip p50 before 14.4 / 13.9 / 13.6 ms, after 14.3 / 13.5 / 13.2 ms. Run-to-run spread is
   larger than the before/after difference.
-- Logs: before 17dd467 the monolith logged `"authorization":"Bearer eyJ..."`; after it, a register +
+- Logs: before 5586e32 the monolith logged `"authorization":"Bearer eyJ..."`; after it, a register +
   API call + web sign-in left 0 `eyJ` strings and 2 `[REDACTED]` markers in the monolith's logs.
 - A realm export after test runs held 76 users; 67 were made by tests. Only the 7 seed users and 2
   service accounts are committed; `keycloak-export.sh` now drops the rest.
