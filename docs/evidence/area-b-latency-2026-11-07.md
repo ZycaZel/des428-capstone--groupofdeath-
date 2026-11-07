@@ -4,7 +4,7 @@
 - Tool: `scripts/measure-baseline.js 50 <label>` run in a `node:20-slim` container on the compose
   network, `BASE_URL=http://gateway:80`; 5-trip warm-up first (not kept); 3 runs per version
 - before = commit 7965d97 (Area C merged, no Area B code: monolith-signed HS256, no service tokens)
-- after  = commit 68adacd (Keycloak RS256 + JWKS everywhere, service tokens on every internal call)
+- after  = commit e5de374 (Keycloak RS256 + JWKS everywhere, service tokens on every internal call)
 - The script names files by the minute, so only the last run of each is kept as .md/.json next to
   this file (before-auth-2026-11-07-15-18, after-auth-2026-11-07-15-17); all six runs are below,
   copied from the terminal.

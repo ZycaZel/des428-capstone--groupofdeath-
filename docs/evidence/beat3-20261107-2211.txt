@@ -1,4 +1,4 @@
-Beat 3 - auth rejection   2026-11-07 22:11:30   commit 17dd467
+Beat 3 - auth rejection   2026-11-07 22:11:30   commit 5586e32
 == getting real tokens from Keycloak
 == minting short-lived tokens (monolith client lifespan 20 s for ~1 s, then restored)
    waiting 23s until they expire
