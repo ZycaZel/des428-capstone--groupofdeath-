@@ -253,6 +253,53 @@ async function saveIdempotencyKey(q, key, endpoint, statusCode, body) {
     [key, endpoint, JSON.stringify(body), statusCode, new Date().toISOString()]
   );
 }
+// ---- completion sagas -----------------------------------------------------------------------
+
+const SAGA_COLS = `trip_id, rider_id, driver_id, fare_cents, state, settlement_json, attempts,
+  last_error, created_at, updated_at`;
+
+// First caller wins; a second concurrent completion finds the same row.
+async function insertSaga(q, { tripId, riderId, driverId, fareCents, now }) {
+  await q.query(
+    `INSERT INTO completion_sagas (trip_id, rider_id, driver_id, fare_cents, state, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, 'started', $5, $5)
+     ON CONFLICT (trip_id) DO NOTHING`,
+    [tripId, riderId, driverId, fareCents, now]
+  );
+}
+
+async function findSaga(q, tripId) {
+  return one(await q.query(`SELECT ${SAGA_COLS} FROM completion_sagas WHERE trip_id = $1`, [tripId]));
+}
+
+// The saga's guard, same shape as acceptAtomic: move only from the state we expect.
+// Two runners on one saga -> exactly one moves it (rowCount 1), the other gets 0.
+async function moveSaga(q, tripId, from, to, { settlementJson } = {}) {
+  return (await q.query(
+    `UPDATE completion_sagas
+     SET state = $1, settlement_json = COALESCE($2, settlement_json), last_error = NULL, updated_at = $3
+     WHERE trip_id = $4 AND state = $5`,
+    [to, settlementJson ?? null, new Date().toISOString(), tripId, from]
+  )).rowCount;
+}
+
+async function recordSagaError(q, tripId, message) {
+  await q.query(
+    `UPDATE completion_sagas SET attempts = attempts + 1, last_error = $1, updated_at = $2
+     WHERE trip_id = $3`,
+    [message, new Date().toISOString(), tripId]
+  );
+}
+
+// Sagas left mid-way: not finished, untouched for a while, not given up on.
+async function listStuckSagas(q, olderThanIso, maxAttempts, limit = 50) {
+  return (await q.query(
+    `SELECT ${SAGA_COLS} FROM completion_sagas
+     WHERE state IN ('started', 'settled', 'compensating') AND updated_at < $1 AND attempts < $2
+     ORDER BY updated_at ASC LIMIT $3`,
+    [olderThanIso, maxAttempts, limit]
+  )).rows;
+}
 
 module.exports = {
   insertTrip, findById, listForRider, countForRider, listForDriver, countForDriver, listAvailable,
@@ -260,5 +307,5 @@ module.exports = {
   startAtomic, completeAtomic, cancelByRiderAtomic, cancelByDriverAtomic, insertEvent, listEvents,
   findCancellationReason, listCancellationReasons, insertBid, findBidById, listBidsForTrip, listBidsForDriver,
   countBidsForDriver, acceptBidAtomic, listOtherPendingDrivers, rejectOtherBids, withdrawBidAtomic,
-  findIdempotencyKey, saveIdempotencyKey,
+  findIdempotencyKey, saveIdempotencyKey,insertSaga, findSaga, moveSaga, recordSagaError, listStuckSagas,
 };
