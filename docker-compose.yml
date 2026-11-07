@@ -66,6 +66,9 @@ services:
       # Area B: the monolith calls Pricing as itself (Keycloak client "monolith").
       KEYCLOAK_TOKEN_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/token
       KEYCLOAK_CLIENT_SECRET: ${MONOLITH_CLIENT_SECRET:?set MONOLITH_CLIENT_SECRET in .env}
+      KEYCLOAK_ISSUER: http://localhost:8081/realms/bangkok-ride
+      KEYCLOAK_JWKS_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/certs
+      KEYCLOAK_ADMIN_URL: http://keycloak:8081/admin/realms/bangkok-ride
     volumes:
       - monolith-data:/app/data   # the SQLite file lives here and survives restarts
     expose:
@@ -104,7 +107,7 @@ services:
       KEYCLOAK_JWKS_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/certs
       KEYCLOAK_AUDIENCE: trips-api
       # TEMPORARY until the monolith logs users in through Keycloak (Area B step 3).
-      ACCEPT_LEGACY_HS256: "true"
+      ACCEPT_LEGACY_HS256: "false"
       # Area B: Trips calls Pricing as itself (Keycloak client "trips-service").
       KEYCLOAK_TOKEN_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/token
       TRIPS_CLIENT_SECRET: ${TRIPS_CLIENT_SECRET:?set TRIPS_CLIENT_SECRET in .env}
@@ -257,6 +260,9 @@ services:
       PRICING_URL: http://pricing:3003   # vehicle catalog from the real Pricing service
       KEYCLOAK_TOKEN_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/token
       KEYCLOAK_CLIENT_SECRET: ${MONOLITH_CLIENT_SECRET:?set MONOLITH_CLIENT_SECRET in .env}
+      KEYCLOAK_ISSUER: http://localhost:8081/realms/bangkok-ride
+      KEYCLOAK_JWKS_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/certs
+      KEYCLOAK_ADMIN_URL: http://keycloak:8081/admin/realms/bangkok-ride
       # (Trips is faked inside the monolith's own tests: test-helpers/fakeTrips.js)
     depends_on:
       pricing:

@@ -1,5 +1,7 @@
 "use strict";
 
+const asyncHandler = require("../../util/asyncHandler");
+
 const express = require("express");
 const { z } = require("zod");
 const { validateBody, validateQuery } = require("../../middleware/validate");
@@ -43,14 +45,14 @@ const paginationSchema = z.object({
 
 const router = express.Router();
 
-router.post("/drivers", validateBody(registerSchema), (req, res) => {
-  const driver = service.register(req.body);
+router.post("/drivers", validateBody(registerSchema), asyncHandler(async (req, res) => {
+  const driver = await service.register(req.body);
   res.status(201).location(`/drivers/${driver.id}`).json(driver);
-});
+}));
 
-router.post("/drivers/login", validateBody(loginSchema), (req, res) => {
-  res.status(200).json(service.login(req.body));
-});
+router.post("/drivers/login", validateBody(loginSchema), asyncHandler(async (req, res) => {
+  res.status(200).json(await service.login(req.body));
+}));
 
 router.get("/drivers/me", requireDriver, (req, res) => {
   res.status(200).json(service.getMe(req.auth.sub));

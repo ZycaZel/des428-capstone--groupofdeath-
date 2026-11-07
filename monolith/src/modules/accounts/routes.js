@@ -1,5 +1,10 @@
 "use strict";
 
+const keycloak = require("../../clients/keycloak");
+const { UnauthorizedError: RefreshRefused } = require("../../middleware/error");
+
+const asyncHandler = require("../../util/asyncHandler");
+
 const express = require("express");
 const { z } = require("zod");
 const { validateBody, validateQuery } = require("../../middleware/validate");
@@ -34,15 +39,22 @@ const paginationSchema = z.object({
 
 const router = express.Router();
 
-router.post("/riders", validateBody(registerSchema), (req, res) => {
-  const rider = service.register(req.body);
+router.post("/riders", validateBody(registerSchema), asyncHandler(async (req, res) => {
+  const rider = await service.register(req.body);
   res.status(201).location(`/riders/${rider.id}`).json(rider);
-});
+}));
 
-router.post("/riders/login", validateBody(loginSchema), (req, res) => {
-  const result = service.login(req.body);
+router.post("/riders/login", validateBody(loginSchema), asyncHandler(async (req, res) => {
+  const result = await service.login(req.body);
   res.status(200).json(result);
-});
+}));
+
+// Area B: API and mobile clients trade their refresh token for a new access token, without the password.
+router.post("/auth/refresh", asyncHandler(async (req, res) => {
+  const refreshToken = req.body ? req.body.refresh_token : undefined;
+  if (typeof refreshToken !== "string" || refreshToken.length === 0) throw new RefreshRefused("refresh_token required");
+  res.status(200).json(await keycloak.refreshGrant(refreshToken));
+}));
 
 router.get("/riders/me", requireRider, (req, res) => {
   res.status(200).json(service.getMe(req.auth.sub));

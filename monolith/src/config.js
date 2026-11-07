@@ -41,6 +41,11 @@ const config = Object.freeze({
     process.env.KEYCLOAK_TOKEN_URL || "http://localhost:8081/realms/bangkok-ride/protocol/openid-connect/token",
   keycloakClientId: process.env.KEYCLOAK_CLIENT_ID || "monolith",
   keycloakClientSecret: process.env.KEYCLOAK_CLIENT_SECRET || "",
+  keycloakIssuer: process.env.KEYCLOAK_ISSUER || "http://localhost:8081/realms/bangkok-ride",
+  keycloakJwksUrl:
+    process.env.KEYCLOAK_JWKS_URL || "http://localhost:8081/realms/bangkok-ride/protocol/openid-connect/certs",
+  keycloakAdminUrl: process.env.KEYCLOAK_ADMIN_URL || "http://localhost:8081/admin/realms/bangkok-ride",
+  keycloakTimeoutMs: parseInt(process.env.KEYCLOAK_TIMEOUT_MS, 10) || 3000,
   // Trips (+ bidding, scheduled rides) is its own service too (services/trips).
   tripsUrl: process.env.TRIPS_URL || "http://localhost:3001",
   tripsTimeoutMs: parseInt(process.env.TRIPS_TIMEOUT_MS, 10) || 5000,

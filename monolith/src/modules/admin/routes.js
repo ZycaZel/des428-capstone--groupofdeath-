@@ -33,11 +33,13 @@ const tripListSchema = z.object({
 const router = express.Router();
 
 // Login — the one pre-auth endpoint, so it negotiates on body type rather than on Bearer presence.
-router.post("/admin/login", validateBody(loginSchema), (req, res, next) => {
+router.post("/admin/login", validateBody(loginSchema), async (req, res, next) => {
   try {
-    const result = service.login(req.body);
-    if (wantsJson(req)) return res.status(200).json({ token: result.token });
-    setAuthCookie(res, result.token);
+    const result = await service.login(req.body);
+    if (wantsJson(req)) {
+      return res.status(200).json({ token: result.token, refresh_token: result.refresh_token, expires_in: result.expires_in });
+    }
+    setAuthCookie(res, result);
     return flashRedirect(res, "/admin", { type: "success", message: "Signed in as admin" });
   } catch (err) {
     if (wantsJson(req)) return next(err);
