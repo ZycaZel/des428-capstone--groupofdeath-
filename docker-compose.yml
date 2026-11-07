@@ -247,6 +247,7 @@ services:
       MONOLITH_URL: http://monolith:8080
       KEYCLOAK_TOKEN_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/token
       TRIPS_CLIENT_SECRET: ${TRIPS_CLIENT_SECRET:?set TRIPS_CLIENT_SECRET in .env}
+      MONOLITH_CLIENT_SECRET: ${MONOLITH_CLIENT_SECRET:?set MONOLITH_CLIENT_SECRET in .env}
     depends_on:
       trips:
         condition: service_healthy
@@ -276,6 +277,8 @@ services:
     profiles: ["test"]
     build: ./tests/e2e
     environment:
+      KEYCLOAK_TOKEN_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/token
+      MONOLITH_CLIENT_SECRET: ${MONOLITH_CLIENT_SECRET:?set MONOLITH_CLIENT_SECRET in .env}
       BASE_URL: http://gateway
       TRIPS_INTERNAL_URL: http://trips:3001
     depends_on:

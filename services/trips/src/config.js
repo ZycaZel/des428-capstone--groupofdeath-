@@ -21,6 +21,8 @@ module.exports = Object.freeze({
   // users in through Keycloak. Off by default; removed when Area B step 3 lands.
   acceptLegacyHs256: process.env.ACCEPT_LEGACY_HS256 === "true",
   // Area B: Trips' own identity in Keycloak (client "trips-service") for calls to Pricing.
+  // Area B: who may call Trips /internal/* (service tokens only).
+  internalAllowedCallers: (process.env.INTERNAL_ALLOWED_CALLERS || "monolith").split(",").map((c) => c.trim()),
   serviceClient: Object.freeze({
     tokenUrl: process.env.KEYCLOAK_TOKEN_URL || "http://localhost:8081/realms/bangkok-ride/protocol/openid-connect/token",
     clientId: process.env.KEYCLOAK_CLIENT_ID || "trips-service",

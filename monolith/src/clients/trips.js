@@ -14,11 +14,29 @@
 const config = require("../config");
 const logger = require("../logger");
 const { AppError } = require("../middleware/error");
+const { createServiceTokenSource } = require("./serviceToken");
 
-async function call(method, path, { token, body, query, requestId } = {}) {
+// Area B: /internal/* calls go out as the monolith itself (Keycloak client credentials, aud=trips-api).
+const serviceToken = createServiceTokenSource({
+  tokenUrl: config.keycloakTokenUrl,
+  clientId: config.keycloakClientId,
+  clientSecret: config.keycloakClientSecret,
+  timeoutMs: config.keycloakTimeoutMs,
+});
+
+async function call(method, path, { token, body, query, requestId, retried } = {}) {
   const headers = { Accept: "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
+  const internal = Boolean(token) === false && path.startsWith("/internal/");
+  if (internal) {
+    try {
+      headers.Authorization = `Bearer ${await serviceToken()}`;
+    } catch (err) {
+      logger.error({ err: err.message, path, requestId }, "could not get a service token from Keycloak");
+      throw new AppError(503, "trips service unavailable");
+    }
+  }
   if (requestId) headers["X-Request-Id"] = requestId; // one id across the seam
 
   let url = config.tripsUrl + path;
@@ -40,6 +58,11 @@ async function call(method, path, { token, body, query, requestId } = {}) {
     throw new AppError(503, "trips service unavailable");
   }
 
+  if (res.status === 401 && internal && retried === undefined) {
+    // Our cached token was refused (e.g. Keycloak restarted with new keys): get a fresh one, try once more.
+    serviceToken.invalidate();
+    return call(method, path, { token, body, query, requestId, retried: true });
+  }
   const text = await res.text();
   let json = null;
   try {

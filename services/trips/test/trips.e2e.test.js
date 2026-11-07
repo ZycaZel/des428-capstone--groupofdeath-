@@ -13,6 +13,19 @@ const request = require("supertest");
 const trips = request(process.env.TRIPS_URL || "http://localhost:3001");
 const mono = request(process.env.MONOLITH_URL || "http://localhost:8080");
 
+// Area B: Trips' own /internal API wants the MONOLITH's service token (the only allowed caller).
+let monolithToken;
+function monolithAuthHeader() {
+  if (monolithToken === undefined) {
+    const fetchToken =
+      'const b=new URLSearchParams({grant_type:"client_credentials",client_id:"monolith",client_secret:process.env.MONOLITH_CLIENT_SECRET||""});' +
+      'fetch(process.env.KEYCLOAK_TOKEN_URL,{method:"POST",body:b}).then(r=>r.json()).then(j=>process.stdout.write(j.access_token||""))';
+    monolithToken = require("node:child_process").execFileSync(process.execPath, ["-e", fetchToken]).toString().trim();
+    if (monolithToken.length === 0) throw new Error("could not get a monolith service token");
+  }
+  return { Authorization: `Bearer ${monolithToken}` };
+}
+
 // Area B: the monolith's /internal API wants a trips-service token, like the real Trips service sends.
 const { execFileSync } = require("node:child_process");
 let internalToken;
@@ -59,7 +72,7 @@ async function driver(name = "Driver", { approved = true } = {}) {
 before(async () => {
   // Tests do not depend on an empty database (every test registers fresh riders and drivers),
   // so a reset is optional: it only works when Trips runs with ENABLE_TEST_RESET=true.
-  await trips.post("/internal/test/reset");
+  await trips.post("/internal/test/reset").set(monolithAuthHeader());
   const admin = await mono.post("/admin/login").send({ email: "admin@example.com", password: PASSWORD });
   adminToken = admin.body.token;
 });
@@ -162,7 +175,7 @@ test("trip lifecycle (ported from the monolith's test/trips.test.js)", async (t)
     assert.equal(pay.status, 200);
 
     // the lifecycle log lives in the Trips database now
-    const events = await trips.get(`/internal/trips/${tripT4.id}/events`);
+    const events = await trips.get(`/internal/trips/${tripT4.id}/events`).set(monolithAuthHeader());
     const done = events.body.find((e) => e.type === "trip.completed");
     assert.ok(done, "expected a trip.completed event");
     assert.equal(JSON.parse(done.payload_json).fare_cents, completed.body.trip.fare_cents);
@@ -309,8 +322,8 @@ test("scheduled rides: wait, manual dispatch, sweeper, past time rejected", asyn
   assert.equal((await trips.post(`/trips/${s1.body.id}/accept`).set(auth(d.token))).status, 200);
 
   const s2 = await trips.post("/trips").set(auth(r.token)).send({ ...PICKUP, ...DROPOFF, scheduled_at: future(3600_000) });
-  assert.equal((await trips.post("/internal/scheduler/run").send({ now: new Date().toISOString() })).body.dispatched, 0);
-  const swept = await trips.post("/internal/scheduler/run").send({ now: future(2 * 3600_000) });
+  assert.equal((await trips.post("/internal/scheduler/run").set(monolithAuthHeader()).send({ now: new Date().toISOString() })).body.dispatched, 0);
+  const swept = await trips.post("/internal/scheduler/run").set(monolithAuthHeader()).send({ now: future(2 * 3600_000) });
   assert.ok(swept.body.dispatched >= 1);
   assert.equal((await trips.get(`/trips/${s2.body.id}`).set(auth(r.token))).body.status, "requested");
 
@@ -343,4 +356,17 @@ areaBTest("Area B: monolith /internal refuses anything but a valid trips-service
   areaBAssert.equal((await mono.get(path).set("Authorization", `Bearer ${login.body.token}`)).status, 401, "a rider's own token");
   const res = await mono.get(path).set("Authorization", good);
   areaBAssert.ok([200, 404].includes(res.status), `trips-service token got ${res.status}`);
+});
+
+areaBTest("Area B: Trips /internal accepts only the monolith's service token", async () => {
+  const path = "/internal/cancellation-reasons";
+  areaBAssert.equal((await trips.get(path)).status, 401, "no token");
+  const good = monolithAuthHeader().Authorization;
+  const forged = good.slice(0, -6) + (good.endsWith("AAAAAA") ? "BBBBBB" : "AAAAAA");
+  areaBAssert.equal((await trips.get(path).set("Authorization", forged)).status, 401, "forged signature");
+  const email = `areab-t-${Date.now()}@test.local`;
+  await mono.post("/riders").send({ email, password: "RideHail-2026x", name: "Area B" });
+  const login = await mono.post("/riders/login").send({ email, password: "RideHail-2026x" });
+  areaBAssert.equal((await trips.get(path).set("Authorization", `Bearer ${login.body.token}`)).status, 403, "a rider's own token");
+  areaBAssert.equal((await trips.get(path).set("Authorization", good)).status, 200, "monolith service token");
 });
