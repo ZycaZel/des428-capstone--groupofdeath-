@@ -5,7 +5,7 @@
 const bcrypt = require("bcryptjs");
 const config = require("../../config");
 const repository = require("./repository");
-const { signToken } = require("../../middleware/auth");
+const keycloak = require("../../clients/keycloak"); // Area B: sessions come from Keycloak
 const { ConflictError, UnauthorizedError, NotFoundError } = require("../../middleware/error");
 
 function toPublicRider(row) {
@@ -31,22 +31,30 @@ function toPublicAddress(row) {
   };
 }
 
-function register({ email, password, name, phone }) {
+async function register({ email, password, name, phone }) {
   if (repository.findByEmail(email)) {
     throw new ConflictError(`email ${email} is already registered`);
   }
   const passwordHash = bcrypt.hashSync(password, config.bcryptRounds);
   const id = repository.insertRider({ email, passwordHash, name, phone });
+  // Area B: the same person also needs a Keycloak account, or they could never sign in. If Keycloak
+  // refuses, undo the local insert (compensating action) so no half-made account is left behind.
+  try {
+    await keycloak.upsertUser({ email, password, name, rideId: id, role: "rider" });
+  } catch (err) {
+    repository.deleteById(id);
+    throw err;
+  }
   return toPublicRider(repository.findById(id));
 }
 
-function login({ email, password }) {
+async function login({ email, password }) {
   const rider = repository.findByEmail(email);
   if (!rider || !bcrypt.compareSync(password, rider.password_hash)) {
     throw new UnauthorizedError("invalid email or password");
   }
-  const token = signToken({ sub: rider.id, role: "rider", email: rider.email });
-  return { token };
+  // Area B: the session comes from Keycloak (RS256, 5-minute access token + refresh token).
+  return keycloak.passwordGrant(email, password);
 }
 
 function getMe(riderId) {

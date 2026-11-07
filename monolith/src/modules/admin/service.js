@@ -10,16 +10,17 @@ const driversService = require("../drivers/service");
 const driversRepository = require("../drivers/repository");
 const withdrawalsService = require("../withdrawals/service");
 const tripsClient = require("../../clients/trips"); // trips live in the Trips service now
-const { signToken } = require("../../middleware/auth");
+const keycloak = require("../../clients/keycloak"); // Area B: sessions come from Keycloak
 const { UnauthorizedError } = require("../../middleware/error");
 
-function login({ email, password }) {
+async function login({ email, password }) {
   const admin = repository.findByEmail(email);
   if (!admin || !bcrypt.compareSync(password, admin.password_hash)) {
     throw new UnauthorizedError("invalid email or password");
   }
-  const token = signToken({ sub: admin.id, role: "admin", email: admin.email });
-  return { token, admin: { id: admin.id, email: admin.email, name: admin.name } };
+  // Area B: the session comes from Keycloak.
+  const tokens = await keycloak.passwordGrant(email, password);
+  return { ...tokens, admin: { id: admin.id, email: admin.email, name: admin.name } };
 }
 
 // Drivers awaiting (or having had) review, each with their uploaded documents.
