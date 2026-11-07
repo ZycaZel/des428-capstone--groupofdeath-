@@ -164,11 +164,15 @@ services:
   # ---------------------------------------------------------------------------
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
-    command: start-dev
+    command: start-dev --import-realm
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:?set KEYCLOAK_ADMIN_USER in .env}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in .env}
       KC_HTTP_PORT: "8081"
+      # Read by the ${MONOLITH_CLIENT_SECRET} placeholder in the realm file at import time.
+      MONOLITH_CLIENT_SECRET: ${MONOLITH_CLIENT_SECRET:?set MONOLITH_CLIENT_SECRET in .env}
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro   # bangkok-ride realm, imported on first boot
     ports:
       - "8081:8081"
     mem_limit: 768m
