@@ -14,6 +14,20 @@ const request = require("supertest");
 const api = request(process.env.PRICING_URL || "http://localhost:3003");
 const Q = { pickup_lat: 13.7367, pickup_lng: 100.5626, dropoff_lat: 13.7278, dropoff_lng: 100.5341 };
 
+// Area B: /internal now needs a service token. Tests sign in to Keycloak exactly like the callers do.
+const TOKEN_URL = process.env.KEYCLOAK_TOKEN_URL || "http://localhost:8081/realms/bangkok-ride/protocol/openid-connect/token";
+async function token(form) {
+  const res = await fetch(TOKEN_URL, { method: "POST", body: new URLSearchParams(form) });
+  const json = await res.json();
+  if (!json.access_token) throw new Error(`no token from Keycloak: ${JSON.stringify(json)}`);
+  return json.access_token;
+}
+let tripsServiceToken;
+const serviceToken = async () => (tripsServiceToken ??= await token({
+  grant_type: "client_credentials", client_id: "trips-service", client_secret: process.env.TRIPS_CLIENT_SECRET,
+}));
+const bearer = (t) => ({ Authorization: `Bearer ${t}` });
+
 // ---- moved from the monolith: test/pricing.test.js ----
 
 test("GET /pricing/quote returns a positive fare for a normal Sukhumvit trip", async () => {
@@ -70,7 +84,7 @@ test("quote defaults to economy and applies the vehicle multiplier; unknown clas
 // ---- new: the internal contract the monolith depends on ----
 
 test("internal catalog returns zones and vehicle types with their fixed ids", async () => {
-  const res = await api.get("/internal/catalog");
+  const res = await api.get("/internal/catalog").set(bearer(await serviceToken()));
   assert.equal(res.status, 200);
   assert.deepEqual(res.body.zones.map((z) => [z.id, z.name]), [
     [1, "Suvarnabhumi Airport"], [2, "Sukhumvit"], [3, "Silom"], [4, "Bangkok Metro"],
@@ -82,12 +96,12 @@ test("internal catalog returns zones and vehicle types with their fixed ids", as
 
 test("internal locate + fare give exactly the quoted fare (what completion charges)", async () => {
   const quote = await api.get("/pricing/quote").query({ ...Q, vehicle_type: "premium" });
-  const located = await api.post("/internal/locate").send({ ...Q, vehicle_type: "premium" });
+  const located = await api.post("/internal/locate").set(bearer(await serviceToken())).send({ ...Q, vehicle_type: "premium" });
   assert.equal(located.status, 200);
   assert.equal(located.body.vehicle_type_id, 2);
   assert.equal(located.body.fare_cents, quote.body.fare_cents);
 
-  const fare = await api.post("/internal/fare").send({
+  const fare = await api.post("/internal/fare").set(bearer(await serviceToken())).send({
     distance_km: located.body.distance_km,
     zone_id: located.body.zone_id,
     vehicle_type_id: located.body.vehicle_type_id,
@@ -97,11 +111,52 @@ test("internal locate + fare give exactly the quoted fare (what completion charg
 });
 
 test("internal fare rejects a bad body with 400", async () => {
-  const res = await api.post("/internal/fare").send({ distance_km: "far" });
+  const res = await api.post("/internal/fare").set(bearer(await serviceToken())).send({ distance_km: "far" });
   assert.equal(res.status, 400);
 });
 
 test("responses echo the X-Request-Id they were given", async () => {
   const res = await api.get("/vehicle-types").set("X-Request-Id", "trace-me-123");
   assert.equal(res.headers["x-request-id"], "trace-me-123");
+});
+
+// ---- Area B: the internal API checks every caller's token itself ----
+
+test("internal API refuses a request with no token (401)", async () => {
+  const res = await api.get("/internal/catalog");
+  assert.equal(res.status, 401);
+});
+
+test("internal API refuses a forged token (401)", async () => {
+  const good = await serviceToken();
+  const forged = good.slice(0, -6) + (good.endsWith("AAAAAA") ? "BBBBBB" : "AAAAAA");
+  const res = await api.get("/internal/catalog").set(bearer(forged));
+  assert.equal(res.status, 401);
+});
+
+test("internal API refuses a token meant for another audience (401)", async () => {
+  // admin-cli is a built-in public client with no pricing-api audience mapper.
+  const t = await token({ grant_type: "password", client_id: "admin-cli", username: "nong@example.com", password: "RideHail-2026!" });
+  const res = await api.get("/internal/catalog").set(bearer(t));
+  assert.equal(res.status, 401);
+});
+
+test("internal API refuses a USER's valid login token (403): only services may set fares", async () => {
+  const t = await token({
+    grant_type: "password", client_id: "monolith", client_secret: process.env.MONOLITH_CLIENT_SECRET,
+    username: "nong@example.com", password: "RideHail-2026!",
+  });
+  const res = await api.post("/internal/fare").set(bearer(t)).send({ distance_km: 1, zone_id: 2, vehicle_type_id: 1 });
+  assert.equal(res.status, 403);
+});
+
+test("internal API accepts the monolith's own service token", async () => {
+  const t = await token({ grant_type: "client_credentials", client_id: "monolith", client_secret: process.env.MONOLITH_CLIENT_SECRET });
+  const res = await api.get("/internal/catalog").set(bearer(t));
+  assert.equal(res.status, 200);
+});
+
+test("public endpoints stay open: no token needed for a quote or the vehicle catalog", async () => {
+  assert.equal((await api.get("/vehicle-types")).status, 200);
+  assert.equal((await api.get("/pricing/quote").query(Q)).status, 200);
 });

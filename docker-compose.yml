@@ -63,6 +63,9 @@ services:
       PRICING_TIMEOUT_MS: "2000"
       TRIPS_URL: http://trips:3001           # the extracted Trips service (step 2)
       TRIPS_TIMEOUT_MS: "5000"
+      # Area B: the monolith calls Pricing as itself (Keycloak client "monolith").
+      KEYCLOAK_TOKEN_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/token
+      KEYCLOAK_CLIENT_SECRET: ${MONOLITH_CLIENT_SECRET:?set MONOLITH_CLIENT_SECRET in .env}
     volumes:
       - monolith-data:/app/data   # the SQLite file lives here and survives restarts
     expose:
@@ -102,6 +105,9 @@ services:
       KEYCLOAK_AUDIENCE: trips-api
       # TEMPORARY until the monolith logs users in through Keycloak (Area B step 3).
       ACCEPT_LEGACY_HS256: "true"
+      # Area B: Trips calls Pricing as itself (Keycloak client "trips-service").
+      KEYCLOAK_TOKEN_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/token
+      TRIPS_CLIENT_SECRET: ${TRIPS_CLIENT_SECRET:?set TRIPS_CLIENT_SECRET in .env}
     expose:
       - "3001"
     depends_on:
@@ -141,6 +147,11 @@ services:
     environment:
       PORT: "3003"
       DATABASE_URL: postgres://pricing:${PRICING_DB_PASSWORD:?set PRICING_DB_PASSWORD in .env}@pricing-db:5432/pricing
+      # Area B: /internal/* needs a service token (aud=pricing-api) from Keycloak.
+      KEYCLOAK_ISSUER: http://localhost:8081/realms/bangkok-ride
+      KEYCLOAK_JWKS_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/certs
+      KEYCLOAK_AUDIENCE: pricing-api
+      ALLOWED_CALLERS: monolith,trips-service
     expose:
       - "3003"
     depends_on:
@@ -216,6 +227,9 @@ services:
       target: test
     environment:
       PRICING_URL: http://pricing:3003
+      KEYCLOAK_TOKEN_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/token
+      TRIPS_CLIENT_SECRET: ${TRIPS_CLIENT_SECRET:?set TRIPS_CLIENT_SECRET in .env}
+      MONOLITH_CLIENT_SECRET: ${MONOLITH_CLIENT_SECRET:?set MONOLITH_CLIENT_SECRET in .env}
     depends_on:
       pricing:
         condition: service_healthy
@@ -241,6 +255,8 @@ services:
       target: test
     environment:
       PRICING_URL: http://pricing:3003   # vehicle catalog from the real Pricing service
+      KEYCLOAK_TOKEN_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/token
+      KEYCLOAK_CLIENT_SECRET: ${MONOLITH_CLIENT_SECRET:?set MONOLITH_CLIENT_SECRET in .env}
       # (Trips is faked inside the monolith's own tests: test-helpers/fakeTrips.js)
     depends_on:
       pricing:

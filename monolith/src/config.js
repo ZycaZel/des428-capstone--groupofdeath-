@@ -36,6 +36,11 @@ const config = Object.freeze({
   // reached over HTTP. These say where it is and how long we wait for it.
   pricingUrl: process.env.PRICING_URL || "http://localhost:3003",
   pricingTimeoutMs: parseInt(process.env.PRICING_TIMEOUT_MS, 10) || 2000,
+  // Area B: the monolith's own identity in Keycloak (client "monolith"), for service-to-service calls.
+  keycloakTokenUrl:
+    process.env.KEYCLOAK_TOKEN_URL || "http://localhost:8081/realms/bangkok-ride/protocol/openid-connect/token",
+  keycloakClientId: process.env.KEYCLOAK_CLIENT_ID || "monolith",
+  keycloakClientSecret: process.env.KEYCLOAK_CLIENT_SECRET || "",
   // Trips (+ bidding, scheduled rides) is its own service too (services/trips).
   tripsUrl: process.env.TRIPS_URL || "http://localhost:3001",
   tripsTimeoutMs: parseInt(process.env.TRIPS_TIMEOUT_MS, 10) || 5000,

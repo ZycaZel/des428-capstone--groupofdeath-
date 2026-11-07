@@ -20,6 +20,12 @@ module.exports = Object.freeze({
   // TEMPORARY (strangler fig): also accept the monolith's old HS256 logins until the monolith signs
   // users in through Keycloak. Off by default; removed when Area B step 3 lands.
   acceptLegacyHs256: process.env.ACCEPT_LEGACY_HS256 === "true",
+  // Area B: Trips' own identity in Keycloak (client "trips-service") for calls to Pricing.
+  serviceClient: Object.freeze({
+    tokenUrl: process.env.KEYCLOAK_TOKEN_URL || "http://localhost:8081/realms/bangkok-ride/protocol/openid-connect/token",
+    clientId: process.env.KEYCLOAK_CLIENT_ID || "trips-service",
+    clientSecret: process.env.TRIPS_CLIENT_SECRET || "",
+  }),
   pricingUrl: process.env.PRICING_URL || "http://localhost:3003",
   monolithUrl: process.env.MONOLITH_URL || "http://localhost:8080",
   httpTimeoutMs: Number(process.env.HTTP_TIMEOUT_MS || 2000),
