@@ -1,4 +1,5 @@
 "use strict";
+const { internalAuthHeader } = require("./support-internal-auth"); // Area B
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
@@ -36,7 +37,7 @@ test("runRelayOnce fans out notifications for bid.accepted, trip.completed and r
   const loser = await registerAndLoginDriver(app, { name: "Loser" });
 
   // bid.accepted: the Trips service hands it to our outbox via POST /internal/events.
-  const bidAccepted = await request(app).post("/internal/events").send({
+  const bidAccepted = await request(app).post("/internal/events").set(internalAuthHeader()).send({
     type: "bid.accepted",
     aggregate_type: "trip",
     aggregate_id: 9501,

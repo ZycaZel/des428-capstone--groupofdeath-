@@ -46,6 +46,9 @@ const config = Object.freeze({
     process.env.KEYCLOAK_JWKS_URL || "http://localhost:8081/realms/bangkok-ride/protocol/openid-connect/certs",
   keycloakAdminUrl: process.env.KEYCLOAK_ADMIN_URL || "http://localhost:8081/admin/realms/bangkok-ride",
   keycloakTimeoutMs: parseInt(process.env.KEYCLOAK_TIMEOUT_MS, 10) || 3000,
+  // Area B: who may call /internal/* (service tokens only, aud=monolith-api).
+  internalAudience: process.env.INTERNAL_AUDIENCE || "monolith-api",
+  internalAllowedCallers: (process.env.INTERNAL_ALLOWED_CALLERS || "trips-service").split(",").map((c) => c.trim()),
   // Trips (+ bidding, scheduled rides) is its own service too (services/trips).
   tripsUrl: process.env.TRIPS_URL || "http://localhost:3001",
   tripsTimeoutMs: parseInt(process.env.TRIPS_TIMEOUT_MS, 10) || 5000,

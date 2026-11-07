@@ -1,4 +1,5 @@
 "use strict";
+const { internalAuthHeader } = require("./support-internal-auth"); // Area B
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
@@ -112,7 +113,7 @@ test("cancelling a charged trip refunds the rider's ledger", async () => {
   const { tripId, body } = await settle(app, { riderId: rider.id, driverId: driver.id, fareCents: 4321 });
 
   const cancelled = await request(app)
-    .post("/internal/trip-cancellations")
+    .post("/internal/trip-cancellations").set(internalAuthHeader())
     .send({ trip_id: tripId, rider_id: rider.id, driver_id: driver.id, cancelled_by: "rider" });
   assert.equal(cancelled.status, 200);
   assert.equal(cancelled.body.refunded_payment.id, body.payment.id);

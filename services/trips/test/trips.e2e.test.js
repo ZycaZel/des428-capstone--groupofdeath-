@@ -13,6 +13,20 @@ const request = require("supertest");
 const trips = request(process.env.TRIPS_URL || "http://localhost:3001");
 const mono = request(process.env.MONOLITH_URL || "http://localhost:8080");
 
+// Area B: the monolith's /internal API wants a trips-service token, like the real Trips service sends.
+const { execFileSync } = require("node:child_process");
+let internalToken;
+function internalAuthHeader() {
+  if (internalToken === undefined) {
+    const fetchToken =
+      'const b=new URLSearchParams({grant_type:"client_credentials",client_id:"trips-service",client_secret:process.env.TRIPS_CLIENT_SECRET||""});' +
+      'fetch(process.env.KEYCLOAK_TOKEN_URL,{method:"POST",body:b}).then(r=>r.json()).then(j=>process.stdout.write(j.access_token||""))';
+    internalToken = execFileSync(process.execPath, ["-e", fetchToken]).toString().trim();
+    if (internalToken.length === 0) throw new Error("could not get a trips-service token");
+  }
+  return { Authorization: `Bearer ${internalToken}` };
+}
+
 const PASSWORD = "RideHail-2026!";
 const PICKUP = { pickup_addr: "Terminal 21, Sukhumvit", pickup_lat: 13.7367, pickup_lng: 100.5626 };
 const DROPOFF = { dropoff_addr: "Silom Complex", dropoff_lat: 13.7278, dropoff_lng: 100.5341 };
@@ -167,7 +181,7 @@ test("trip lifecycle (ported from the monolith's test/trips.test.js)", async (t)
     const trip = (await trips.post("/trips").set(auth(riderA.token)).send({ ...PICKUP, ...DROPOFF })).body;
     assert.equal((await trips.post(`/trips/${trip.id}/accept`).set(auth(driverA.token))).status, 200);
     // Same trick as the monolith's test: put a charge on the trip before it completes.
-    const charge = await mono.post("/internal/settlements").send({ trip_id: trip.id, rider_id: riderA.id, driver_id: driverA.id, fare_cents: 4321 });
+    const charge = await mono.post("/internal/settlements").set(internalAuthHeader()).send({ trip_id: trip.id, rider_id: riderA.id, driver_id: driverA.id, fare_cents: 4321 });
     assert.equal(charge.status, 201);
     const walletBefore = await mono.get("/wallet").set(auth(riderA.token));
 
@@ -310,4 +324,23 @@ test("responses carry the X-Request-Id they were given", async () => {
   const r = await rider();
   const res = await trips.get("/trips").set(auth(r.token)).set("X-Request-Id", "trace-trips-1");
   assert.equal(res.headers["x-request-id"], "trace-trips-1");
+});
+
+// ---- Area B: the monolith's /internal API checks service tokens itself (network is not identity) ----
+const { test: areaBTest } = require("node:test");
+const areaBAssert = require("node:assert/strict");
+
+areaBTest("Area B: monolith /internal refuses anything but a valid trips-service token", async () => {
+  const path = "/internal/drivers/1";
+  areaBAssert.equal((await mono.get(path)).status, 401, "no token");
+  const good = internalAuthHeader().Authorization;
+  const forged = good.slice(0, -6) + (good.endsWith("AAAAAA") ? "BBBBBB" : "AAAAAA");
+  areaBAssert.equal((await mono.get(path).set("Authorization", forged)).status, 401, "forged signature");
+  const email = `areab-${Date.now()}@test.local`;
+  await mono.post("/riders").send({ email, password: "RideHail-2026x", name: "Area B" });
+  const login = await mono.post("/riders/login").send({ email, password: "RideHail-2026x" });
+  areaBAssert.equal(typeof login.body.token, "string", "rider login");
+  areaBAssert.equal((await mono.get(path).set("Authorization", `Bearer ${login.body.token}`)).status, 401, "a rider's own token");
+  const res = await mono.get(path).set("Authorization", good);
+  areaBAssert.ok([200, 404].includes(res.status), `trips-service token got ${res.status}`);
 });
