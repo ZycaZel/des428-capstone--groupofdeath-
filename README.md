@@ -17,6 +17,11 @@ docker compose up --build
 
 Reset to first boot: `docker compose down -v`
 
+`.env` holds two Keycloak client secrets, `MONOLITH_CLIENT_SECRET` and `TRIPS_CLIENT_SECRET`. They can
+be any long random strings (for example `openssl rand -hex 24`): Keycloak imports the realm at boot and
+fills them in, and the services read the same values. After changing them, run `docker compose down`
+and start again so Keycloak re-imports the realm. Real values never go in `.env.example` or a commit.
+
 ## Seeded logins
 
 Password for all: `RideHail-2026!`
@@ -26,6 +31,19 @@ Password for all: `RideHail-2026!`
 | Rider | `nong@example.com` (also `somchai@`, `aom@`) |
 | Driver | `kiat@example.com` (also `preecha@`, `wanchai@`) |
 | Admin | `admin@example.com` |
+
+These users live in Keycloak (realm `bangkok-ride`) as well as in the monolith. Signing in returns
+Keycloak tokens: `token` (5-minute access token), `refresh_token` and `expires_in`. To try the API yourself:
+
+```bash
+TOKEN=$(curl -s -X POST localhost:8080/riders/login -H 'Content-Type: application/json' \
+  -d '{"email":"nong@example.com","password":"RideHail-2026!"}' | python3 -c 'import sys,json; print(json.load(sys.stdin)["token"])')
+curl -s localhost:8080/trips -H "Authorization: Bearer $TOKEN"     # 200
+curl -s localhost:8080/trips                                       # 401
+```
+
+After 5 minutes the token expires: sign in again, or `POST /auth/refresh` with
+`{"refresh_token": "..."}`. The web pages refresh their cookie session by themselves.
 
 ## Tests
 
@@ -38,7 +56,31 @@ docker compose run --rm monolith-test    # the monolith's own suite (prices trip
 
 ## Demo scripts
 
-TODO (week 14): `scripts/beat1-happy-path.sh` ... `scripts/beat4-find-the-trace.sh`, each with expected output.
+| Script | Shows | Expected |
+|---|---|---|
+| `bash scripts/beat3-auth-rejection.sh` | every service refuses bad tokens itself: no token, tampered signature, HS256 forgery, a real expired token, wrong audience, a user token on `/internal`, another rider's trip | last line `RESULT  pass 27  fail 0` (about 40 s: it waits for a real token to expire). Saved runs: `docs/evidence/beat3-*.txt` |
+
+TODO (week 14): `scripts/beat1-happy-path.sh`, `scripts/beat2-...`, `scripts/beat4-find-the-trace.sh`, each with expected output.
+
+## Security (Area B)
+
+Every service checks the Keycloak token itself (RS256, public keys from JWKS): nothing trusts the
+gateway or the Docker network. Details and reasons: [ADR 004](docs/decisions/004-keycloak-identity.md).
+
+| Who calls | With what token | Checked by |
+|---|---|---|
+| a rider, driver or admin | Keycloak access token from signing in at the monolith (browsers also get a refresh cookie) | monolith and Trips; Trips also checks ownership (only a trip's participants) |
+| the monolith -> Trips / Pricing `/internal` | its own client-credentials token (client `monolith`) | Trips, Pricing |
+| Trips -> monolith / Pricing `/internal` | its own client-credentials token (client `trips-service`) | monolith, Pricing |
+| anyone -> `/internal/...` through the gateway | - | nginx answers 404 |
+
+A bad, expired or wrong-audience token gets 401; a user's token on `/internal`, or a service that is not
+on the allow-list, gets 403. Tokens and passwords are redacted from the logs.
+
+Changing the realm: make the change in the Keycloak console, then run `./scripts/keycloak-export.sh`.
+It writes `keycloak/bangkok-ride-realm.json` without signing keys, with `${...}` placeholders instead of
+client secrets, and without users created by test runs (`KEEP_ALL_USERS=1` keeps a new seed user).
+Commit that file; never commit `.env`.
 
 ## Layout
 
@@ -49,4 +91,6 @@ services/trips/        seam 1 - Trips (trip lifecycle, bidding, scheduled rides)
 tests/e2e/             whole-system tests through the gateway
 services/pricing/      seam 2 - Pricing (extracted first)
 docs/                  dossier and evidence
+keycloak/              realm bangkok-ride: clients, mappers, seed users (no keys, no secrets)
+scripts/               demo scripts, measurement, realm export
 ```
