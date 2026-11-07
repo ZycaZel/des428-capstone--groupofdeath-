@@ -95,6 +95,13 @@ services:
       MONOLITH_URL: http://monolith:8080
       HTTP_TIMEOUT_MS: "2000"
       ENABLE_TEST_RESET: ${TRIPS_ENABLE_TEST_RESET:-false}
+      # Area B: Keycloak tokens. Issuer = the public address Keycloak writes into tokens;
+      # JWKS = the Docker-network address Trips fetches the public keys from.
+      KEYCLOAK_ISSUER: http://localhost:8081/realms/bangkok-ride
+      KEYCLOAK_JWKS_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/certs
+      KEYCLOAK_AUDIENCE: trips-api
+      # TEMPORARY until the monolith logs users in through Keycloak (Area B step 3).
+      ACCEPT_LEGACY_HS256: "true"
     expose:
       - "3001"
     depends_on:
@@ -169,6 +176,8 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:?set KEYCLOAK_ADMIN_USER in .env}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in .env}
       KC_HTTP_PORT: "8081"
+      KC_HOSTNAME: http://localhost:8081          # every token says iss=http://localhost:8081/...
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"     # services may still call it as keycloak:8081
       # Read by the ${MONOLITH_CLIENT_SECRET} placeholder in the realm file at import time.
       MONOLITH_CLIENT_SECRET: ${MONOLITH_CLIENT_SECRET:?set MONOLITH_CLIENT_SECRET in .env}
     volumes:
