@@ -56,7 +56,6 @@ services:
       target: runtime             # the slim, non-root stage of its Dockerfile
     environment:
       # Variable names come from monolith/src/config.js (the one place it reads env vars).
-      JWT_SECRET: ${MONOLITH_JWT_SECRET:?set MONOLITH_JWT_SECRET in .env}
       NODE_ENV: production
       PORT: "8080"
       PRICING_URL: http://pricing:3003       # the extracted Pricing service (step 1)
@@ -96,7 +95,6 @@ services:
       PORT: "3001"
       DATABASE_URL: postgres://trips:${TRIPS_DB_PASSWORD:?set TRIPS_DB_PASSWORD in .env}@trips-db:5432/trips
       # Until Area B brings Keycloak, Trips checks the monolith's own logins with the same secret.
-      JWT_SECRET: ${MONOLITH_JWT_SECRET:?set MONOLITH_JWT_SECRET in .env}
       PRICING_URL: http://pricing:3003
       MONOLITH_URL: http://monolith:8080
       HTTP_TIMEOUT_MS: "2000"
@@ -107,7 +105,6 @@ services:
       KEYCLOAK_JWKS_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/certs
       KEYCLOAK_AUDIENCE: trips-api
       # TEMPORARY until the monolith logs users in through Keycloak (Area B step 3).
-      ACCEPT_LEGACY_HS256: "false"
       # Area B: Trips calls Pricing as itself (Keycloak client "trips-service").
       KEYCLOAK_TOKEN_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/token
       TRIPS_CLIENT_SECRET: ${TRIPS_CLIENT_SECRET:?set TRIPS_CLIENT_SECRET in .env}

@@ -18,6 +18,15 @@ import json, sys
 src, dst = sys.argv[1], sys.argv[2]
 realm = json.load(open(src))
 realm.get("components", {}).pop("org.keycloak.keys.KeyProvider", None)
+# Users created by test runs (registration now creates Keycloak users) must not be committed:
+# keep only the users already in the committed realm file. KEEP_ALL_USERS=1 keeps everyone
+# (use it when you add a seed user on purpose).
+import os
+if os.path.exists(sys.argv[2]) and os.environ.get("KEEP_ALL_USERS", "") in ("", "0"):
+    keep = {u["username"] for u in json.load(open(sys.argv[2])).get("users", [])}
+    before = len(realm.get("users", []))
+    realm["users"] = [u for u in realm.get("users", []) if u["username"] in keep]
+    print(f"users: kept {len(realm['users'])}, dropped {before - len(realm['users'])} created by test runs")
 placeholders = {"monolith": "${MONOLITH_CLIENT_SECRET}", "trips-service": "${TRIPS_CLIENT_SECRET}"}
 for c in realm.get("clients", []):
     if c.get("clientId") in placeholders:
