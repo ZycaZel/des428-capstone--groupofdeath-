@@ -10,7 +10,6 @@ const config = Object.freeze({
   nodeEnv: NODE_ENV,
   isTest: NODE_ENV === "test",
   port: parseInt(process.env.PORT, 10) || 8080,
-  jwtSecret: process.env.JWT_SECRET || "dev secret - do not use in production",
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || "12h",
   dbPath:
     process.env.DB_PATH ||

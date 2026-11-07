@@ -10,8 +10,7 @@
 // of the service (assertParticipant, listTrips, ...) keeps working unchanged.
 "use strict";
 
-const jwt = require("jsonwebtoken");
-const { createRemoteJWKSet, jwtVerify, decodeProtectedHeader } = require("jose");
+const { createRemoteJWKSet, jwtVerify } = require("jose");
 const config = require("./config");
 const { UnauthorizedError } = require("./errors");
 
@@ -37,20 +36,12 @@ async function verifyKeycloakToken(token) {
   return { sub: id, role: payload.role, email: payload.email, kcSub: payload.sub };
 }
 
-// TEMPORARY: the monolith's old HS256 tokens, only while ACCEPT_LEGACY_HS256=true.
-function verifyLegacyToken(token) {
-  return jwt.verify(token, config.jwtSecret, { algorithms: ["HS256"] });
-}
-
 async function authenticate(req, _res, next) {
   const header = req.headers.authorization || "";
   const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-  if (!token) return next(new UnauthorizedError("missing bearer token"));
+  if (token === "") return next(new UnauthorizedError("missing bearer token"));
   try {
-    const { alg } = decodeProtectedHeader(token);
-    req.auth = alg === "HS256" && config.acceptLegacyHs256
-      ? verifyLegacyToken(token)
-      : await verifyKeycloakToken(token);
+    req.auth = await verifyKeycloakToken(token);
     next();
   } catch (err) {
     next(new UnauthorizedError(`invalid token: ${err.code || err.message}`));
