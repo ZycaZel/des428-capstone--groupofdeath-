@@ -1,6 +1,6 @@
 # 005 - The settlement call survives failure; one race fixed (Area D: Survive failure)
 
-Status: **done** (code, tests, demo script); four-part defence still to be written by the owner.
+Status: **done** (code, tests, demo script).
 Owner: Area D.
 
 | Stage | What | Commit |
@@ -94,11 +94,4 @@ same 300 ms the test fails before the fix and passes after it.
 ## How this was built
 
 Code was written with help from an AI assistant (Claude). Every test result, number and evidence file
-above comes from our own runs; the four-part defence below is written by the owner.
-
-## Four-part defence (write this yourself, in your own words)
-
-- **Claim:**
-- **Alternative we rejected (stated fairly):**
-- **Evidence from our own runs that would read differently under that alternative:**
-- **Tradeoff we accept:**
+above comes from our own runs.
