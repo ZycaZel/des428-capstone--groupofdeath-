@@ -69,6 +69,8 @@ services:
       KEYCLOAK_JWKS_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/certs
       KEYCLOAK_ADMIN_URL: http://keycloak:8081/admin/realms/bangkok-ride
       ENABLE_FAULT_SWITCHES: "true"   # Area D demo: /internal/faults (hidden by nginx, needs a service token)
+      # Area C: trip events (bid.accepted, trip.dispatched) arrive from here.
+      RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
     volumes:
       - monolith-data:/app/data   # the SQLite file lives here and survives restarts
     expose:
@@ -78,15 +80,18 @@ services:
         condition: service_healthy   # vehicle catalog comes from Pricing
       trips:
         condition: service_healthy   # trip pages are served from Trips
+      rabbitmq:
+        condition: service_healthy   # Area C: the trip-events consumer connects at boot
     mem_limit: 256m
     restart: unless-stopped
     # healthcheck comes from the monolith's Dockerfile (GET /health)
 
   # ---------------------------------------------------------------------------
   # TRIPS SERVICE (seam 1) - Express, its own Postgres.
-  # Owns trips, bids, trip_events, cancellation_reasons, idempotency_keys.
+  # Owns trips, bids, trip_events, cancellation_reasons, idempotency_keys,
+  # completion_sagas and the outbox (Area C).
   # Calls Pricing (fares) and the monolith's /internal/ API (driver approval,
-  # settle/refund money, notification events).
+  # settle/refund money). Publishes integration events to RabbitMQ (Area C).
   # ---------------------------------------------------------------------------
   trips:
     build:
@@ -207,6 +212,8 @@ services:
 
   # ---------------------------------------------------------------------------
   # RABBITMQ - message broker (Area C). Management UI on :15672.
+  # Trips publishes to exchange "trips.events"; the monolith consumes queue
+  # "monolith.trip-events" (both sides declare them, so either may start first).
   # ---------------------------------------------------------------------------
   rabbitmq:
     image: rabbitmq:3.13-management-alpine
