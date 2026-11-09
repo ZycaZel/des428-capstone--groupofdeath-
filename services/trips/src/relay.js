@@ -21,6 +21,10 @@ const db = require("./db");
 const repo = require("./repository");
 
 const EXCHANGE = "trips.events";
+// Declared by BOTH sides (here and monolith/src/consumers/tripEvents.js), so the queue exists
+// whichever service starts first: a message published before the consumer ever ran still waits.
+const QUEUE = "monolith.trip-events";
+const ROUTED_TYPES = ["bid.accepted", "trip.dispatched"];
 const CONNECT_TIMEOUT_MS = 3000;
 const CONFIRM_TIMEOUT_MS = 5000;
 
@@ -71,6 +75,8 @@ async function getChannel() {
     if (channel === ch) channel = null;
   });
   await ch.assertExchange(EXCHANGE, "topic", { durable: true });
+  await ch.assertQueue(QUEUE, { durable: true });
+  for (const type of ROUTED_TYPES) await ch.bindQueue(QUEUE, EXCHANGE, type);
   conn = c;
   channel = ch;
   log("info", "rabbitmq connected", { exchange: EXCHANGE });

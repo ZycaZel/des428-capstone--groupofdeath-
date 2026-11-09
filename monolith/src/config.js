@@ -53,6 +53,13 @@ const config = Object.freeze({
   tripsTimeoutMs: parseInt(process.env.TRIPS_TIMEOUT_MS, 10) || 5000,
   // Area D: fault switches on /internal/settlements for the failure demo (off unless "true").
   enableFaultSwitches: process.env.ENABLE_FAULT_SWITCHES === "true",
+  // Area C: trip events arrive from RabbitMQ (src/consumers/tripEvents.js). Like the relay, the
+  // consumer is never started in tests unless asked for.
+  rabbitmqUrl: process.env.RABBITMQ_URL || "amqp://guest:guest@localhost:5672",
+  consumerAutostart:
+    process.env.CONSUMER_AUTOSTART != null
+      ? process.env.CONSUMER_AUTOSTART === "true"
+      : NODE_ENV !== "test",
   // The vehicle-class + zone catalog is tiny reference data; we cache it and refresh it this often.
   catalogRefreshMs: parseInt(process.env.CATALOG_REFRESH_MS, 10) || 60_000,
 });
