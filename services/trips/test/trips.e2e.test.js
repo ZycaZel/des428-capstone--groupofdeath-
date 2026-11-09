@@ -370,3 +370,19 @@ areaBTest("Area B: Trips /internal accepts only the monolith's service token", a
   areaBAssert.equal((await trips.get(path).set("Authorization", `Bearer ${login.body.token}`)).status, 403, "a rider's own token");
   areaBAssert.equal((await trips.get(path).set("Authorization", good)).status, 200, "monolith service token");
 });
+
+// ---- Area D: a settlement repeated with the same Idempotency-Key is saved once ----
+const { test: areaDTest } = require("node:test");
+const areaDAssert = require("node:assert/strict");
+
+areaDTest("Area D: a settlement repeated with the same Idempotency-Key is saved once", async () => {
+  const tripId = 900000 + Math.floor(Math.random() * 90000);
+  const body = { trip_id: tripId, rider_id: 1, driver_id: 1, fare_cents: 1234 };
+  const key = `settlement:${tripId}`;
+  const first = await mono.post("/internal/settlements").set(internalAuthHeader()).set("Idempotency-Key", key).send(body);
+  const again = await mono.post("/internal/settlements").set(internalAuthHeader()).set("Idempotency-Key", key).send(body);
+  areaDAssert.equal(first.status, 201, JSON.stringify(first.body));
+  areaDAssert.equal(again.status, 201, "the repeat replays the first answer, status included");
+  areaDAssert.equal(again.headers["idempotent-replayed"], "true");
+  areaDAssert.deepEqual(again.body, first.body, "same payment, not a second one");
+});

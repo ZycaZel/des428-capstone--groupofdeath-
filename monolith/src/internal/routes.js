@@ -19,6 +19,7 @@ const { validateBody } = require("../middleware/validate");
 const { parseId } = require("../util/parseId");
 const { NotFoundError, ConflictError } = require("../middleware/error");
 const { insertEvent: insertOutboxEvent } = require("../db/events");
+const { withIdempotency } = require("../db/idempotency");
 const driversRepository = require("../modules/drivers/repository");
 const paymentsService = require("../modules/payments/service");
 const paymentsRepository = require("../modules/payments/repository");
@@ -79,28 +80,31 @@ router.post("/internal/settlements", validateBody(settlementSchema), (req, res) 
   const driverEarning = driverEarningOf(fareCents);
 
   // One transaction, exactly as completion was before the split: charge + credit + event.
-  // Keyed by trip id: a repeated call finds the existing charge and changes nothing.
-  const result = getDb().transaction(() => {
-    const existing = paymentsRepository.findChargedByTripId(tripId);
-    if (existing) {
-      if (existing.rider_id !== riderId) throw new ConflictError(`trip ${tripId} was settled for a different rider`);
-      return { payment: existing, replayed: true };
-    }
-    const payment = paymentsService.chargeForTrip({ tripId, riderId, amountCents: fareCents });
-    walletService.append("driver", driverId, "credit", driverEarning, "trip_earning", "trip", tripId);
-    insertOutboxEvent("trip.completed", "trip", tripId, {
-      driver_id: driverId,
-      rider_id: riderId,
-      driver_earning_cents: driverEarning,
-      fare_cents: fareCents,
-    });
-    return { payment, replayed: false };
-  }).immediate();
+  // Two guards against charging twice:
+  //   1. Area D: an Idempotency-Key (Trips sends "settlement:<tripId>") replays the first answer
+  //      exactly, scoped to the calling service (req.caller comes from its Area B service token).
+  //   2. Keyed by trip id: a repeat WITHOUT the key finds the existing charge and changes nothing.
+  const result = getDb().transaction(() =>
+    withIdempotency(req.get("Idempotency-Key"), "POST /internal/settlements", () => {
+      const existing = paymentsRepository.findChargedByTripId(tripId);
+      if (existing && existing.rider_id === riderId) {
+        return { statusCode: 200, body: { payment: paymentsService.toPublicPayment(existing), driver_earning_cents: driverEarning } };
+      }
+      if (existing) throw new ConflictError(`trip ${tripId} was settled for a different rider`);
+      const payment = paymentsService.chargeForTrip({ tripId, riderId, amountCents: fareCents });
+      walletService.append("driver", driverId, "credit", driverEarning, "trip_earning", "trip", tripId);
+      insertOutboxEvent("trip.completed", "trip", tripId, {
+        driver_id: driverId,
+        rider_id: riderId,
+        driver_earning_cents: driverEarning,
+        fare_cents: fareCents,
+      });
+      return { statusCode: 201, body: { payment: paymentsService.toPublicPayment(payment), driver_earning_cents: driverEarning } };
+    }, req.caller || "service")
+  ).immediate();
 
-  res.status(result.replayed ? 200 : 201).json({
-    payment: paymentsService.toPublicPayment(result.payment),
-    driver_earning_cents: driverEarning,
-  });
+  if (result.replayed) res.set("Idempotent-Replayed", "true");
+  res.status(result.statusCode).json(result.body);
 });
 
 router.post("/internal/trip-cancellations", validateBody(cancellationSchema), (req, res) => {
