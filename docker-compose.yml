@@ -68,6 +68,7 @@ services:
       KEYCLOAK_ISSUER: http://localhost:8081/realms/bangkok-ride
       KEYCLOAK_JWKS_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/certs
       KEYCLOAK_ADMIN_URL: http://keycloak:8081/admin/realms/bangkok-ride
+      ENABLE_FAULT_SWITCHES: "true"   # Area D demo: /internal/faults (hidden by nginx, needs a service token)
     volumes:
       - monolith-data:/app/data   # the SQLite file lives here and survives restarts
     expose:

@@ -386,3 +386,56 @@ areaDTest("Area D: a settlement repeated with the same Idempotency-Key is saved 
   areaDAssert.equal(again.headers["idempotent-replayed"], "true");
   areaDAssert.deepEqual(again.body, first.body, "same payment, not a second one");
 });
+
+// ---- Area D step 2: the three fault switches on the settlement call, each survived ----
+// These call the REAL Trips client (src/clients/monolith.js) against the REAL monolith.
+const { test: faultTest } = require("node:test");
+const faultAssert = require("node:assert/strict");
+const tripsToMonolith = require("../src/clients/monolith");
+const setFault = (body) => mono.post("/internal/faults").set(internalAuthHeader()).send(body);
+const clearFaults = () => mono.delete("/internal/faults").set(internalAuthHeader());
+const faultsNow = async () => (await mono.get("/internal/faults").set(internalAuthHeader())).body;
+const newTripId = () => 800000 + Math.floor(Math.random() * 90000);
+const settle = (tripId) => tripsToMonolith.settleTrip({ tripId, riderId: 1, driverId: 1, fareCents: 1500 }, `fault-${tripId}`);
+
+faultTest("Area D fault 1: reply lost after the write -> retried with the same key, saved once", async () => {
+  const tripId = newTripId();
+  await clearFaults();
+  try {
+    faultAssert.equal((await setFault({ mode: "lost-reply", count: 1 })).status, 200);
+    const r = await settle(tripId);
+    faultAssert.ok(r && r.payment, "Trips got the settlement back");
+    const f = await faultsNow();
+    faultAssert.equal(f.triggered, 1, "the fault fired");
+    faultAssert.equal(f.writes[String(tripId)], 1, "saved exactly once");
+  } finally { await clearFaults(); }
+});
+
+faultTest("Area D fault 2: reply slower than the timeout -> retried with the same key, saved once", async () => {
+  const tripId = newTripId();
+  await clearFaults();
+  try {
+    await setFault({ mode: "slow-reply", count: 1, delay_ms: 2600 });
+    const started = Date.now();
+    const r = await settle(tripId);
+    faultAssert.ok(r && r.payment);
+    faultAssert.ok(Date.now() - started >= 2000, "the first attempt waited for the 2 s timeout");
+    const f = await faultsNow();
+    faultAssert.equal(f.triggered, 1);
+    faultAssert.equal(f.writes[String(tripId)], 1, "saved exactly once");
+  } finally { await clearFaults(); }
+});
+
+faultTest("Area D fault 3: settlements down for a window -> refused without saving, then saved once after", async () => {
+  const tripId = newTripId();
+  await clearFaults();
+  try {
+    await setFault({ mode: "down", seconds: 3 });
+    await faultAssert.rejects(settle(tripId), /unavailable/, "in-call retries cannot outlast a 3 s outage");
+    faultAssert.equal((await faultsNow()).writes[String(tripId)], undefined, "nothing saved while down");
+    await new Promise((r) => setTimeout(r, 3200));
+    const r = await settle(tripId);
+    faultAssert.ok(r && r.payment, "the next attempt (in the app: the saga sweep) succeeds");
+    faultAssert.equal((await faultsNow()).writes[String(tripId)], 1, "saved exactly once");
+  } finally { await clearFaults(); }
+});
