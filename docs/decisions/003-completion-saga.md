@@ -1,11 +1,19 @@
-# 003 - Area C, step 1: the trip-completion saga
+# 003 - Area C: keep data correct (completion saga + event outbox)
 
-Status: **step 1 done** (persistent saga + recovery sweep), on branch `area-c-saga`.
-Step 2 (outbox + RabbitMQ for events) is **not started** - see "Next: step 2" at the end.
+Status:
+
+| Step | What | Branch | State |
+|---|---|---|---|
+| 1 | Trip-completion saga with recovery sweep | `area-c-saga` (already contained in `area-d-resilience`, PR #4) | **done** |
+| 2 | Transactional outbox in Trips + RabbitMQ + consumer in the monolith | `area-c-outbox` (built on top of `area-d-resilience` @ `230a86c`) | **done** |
+
+Merge order: PR #4 (B + C step 1 + D) first, then `area-c-outbox`.
 
 Read `002-trips-seam.md` first: this builds on the Trips extraction described there.
 
 ---
+
+# Part 1 - the trip-completion saga
 
 ## 1. The problem we fixed
 
@@ -21,7 +29,7 @@ Trips service (Postgres)                 Monolith (SQLite)
 
 No single transaction can cover both databases. The version from `002` did these steps in
 order, but kept the progress **only in memory**. It was correct when nothing failed, and wrong
-in these cases (all reproducible on `main` before this change):
+in these cases:
 
 | # | What happens | Result before this change |
 |---|---|---|
@@ -47,8 +55,6 @@ started --settle ok--> settled --trip marked completed (same tx)--> completed   
   the error, and is moved on later by the recovery sweep (*forward recovery*).
 - **Business failure** (the trip was cancelled meanwhile, so it can no longer complete): the saga
   **compensates** with a refund.
-- This split is the fix for cases 2 and 3 above: before, any non-409 error was neither retried nor
-  refunded.
 
 ### 2.2 The `completion_sagas` table (Trips' own Postgres)
 
@@ -62,153 +68,239 @@ started --settle ok--> settled --trip marked completed (same tx)--> completed   
 | `attempts`, `last_error` | How many times a step failed and why. Visible evidence; also the give-up limit. |
 | `created_at`, `updated_at` | ISO text, like every other table in this service. The sweep uses `updated_at` to find stuck sagas. |
 
-Index on `state` for the sweep.
-
 ### 2.3 Rules that make it safe
 
-1. **Every state change is one conditional UPDATE** - `UPDATE ... SET state = 'settled' WHERE trip_id = $1 AND state = 'started'` (`repository.moveSaga`).
-   Same pattern as `acceptAtomic`. If the request and the sweep both try to move the same saga,
-   exactly one gets `rowCount 1`; the other changes nothing. No locks held across network calls
-   (keeps decision 2 of `002`).
+1. **Every state change is one conditional UPDATE** - `UPDATE ... SET state = 'settled' WHERE trip_id = $1 AND state = 'started'` (`repository.moveSaga`). Same pattern as `acceptAtomic`: if the request and the sweep both try to move one saga, exactly one wins.
 2. **Marking the trip completed and moving the saga to `completed` happen in ONE transaction.**
-   The trip can never be `completed` while its saga says `settled`, or the reverse.
-3. **Every step can be repeated.** Settle and refund in the monolith are idempotent by trip id
-   (`/internal/settlements`, `/internal/refunds`), so a retry never charges or refunds twice.
-   The saga relies on this - if anyone changes those endpoints, this guarantee must be kept.
-4. **The sweep only picks sagas untouched for 10 s**, so it does not race a request that is still
-   working on its own saga (and even if it did, rule 1 makes that harmless).
-5. **Give up after 20 failed attempts.** The saga stays in its last state with `last_error`, and the
-   sweep stops picking it. A human must look (see "Known limitations").
+3. **Every step can be repeated.** Settle and refund are idempotent by trip id (and, since Area D, also by an `Idempotency-Key`), so a retry never charges or refunds twice.
+4. **The sweep only picks sagas untouched for 10 s**, so it does not race a request that is still working on its own saga.
+5. **Give up after 20 failed attempts.** The saga stays in its last state with `last_error`, and a human must look.
 
-### 2.4 Behaviour seen by the driver's app (API contract)
+### 2.4 Behaviour seen by the driver's app
 
 - Normal case: unchanged - `200` with `{ trip, payment, driver_earning_cents }`.
-- Monolith down: the error is returned as before (`503`), **but the completion is not lost** - the
-  sweep finishes it. When the app retries later it gets `200` with the same payment.
-- Repeating "complete" on a trip whose saga already completed: `200` with the same answer
-  (was `409` before). This makes a mobile retry safe.
-- Trip cancelled meanwhile: `409`, and the rider is refunded (as before, but now the refund is retried
-  until it succeeds).
+- Monolith down: `503` as before, **but the completion is not lost** - the sweep finishes it.
+- Repeating "complete" on a completed trip: `200` with the same answer (was `409`). Safe mobile retry.
+- Trip cancelled meanwhile: `409`, and the rider is refunded (the refund is now retried until it succeeds).
 
-## 3. Files changed (all in `services/trips/src/`)
+## 3. Step 1 files (all in `services/trips/src/`)
 
 | File | Change |
 |---|---|
-| `db.js` | New table `completion_sagas` + index in `SCHEMA`. `resetForTests` deletes it **before** `trips` (FK). |
-| `repository.js` | New section "completion sagas": `insertSaga`, `findSaga`, `moveSaga`, `recordSagaError`, `listStuckSagas`, all exported. |
-| `service.js` | `completeTrip` rewritten to use the saga. New `advanceSaga(tripId, requestId)` (one step at a time, safe to call again from anywhere) and `recoverStuckSagas()` (exported). |
-| `server.js` | New `startSagaRecovery()` timer next to the scheduler; started and stopped the same way (only when `config.schedulerAutostart`). |
+| `db.js` | Table `completion_sagas` + index. `resetForTests` deletes it before `trips` (FK). |
+| `repository.js` | `insertSaga`, `findSaga`, `moveSaga`, `recordSagaError`, `listStuckSagas`. |
+| `service.js` | `completeTrip` runs the saga; `advanceSaga` (one step at a time, safe to call again); `recoverStuckSagas`. |
+| `server.js` | `startSagaRecovery()` timer next to the scheduler. |
 
-Nothing outside the Trips service changed. No change to the monolith, the gateway or Pricing.
+Settings: `SAGA_RECOVERY_INTERVAL_MS` (5000), `SAGA_STALE_MS` (10000), `SAGA_MAX_ATTEMPTS` (20).
 
-### Settings (environment variables, all optional)
+## 4. Step 1 evidence
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `SAGA_RECOVERY_INTERVAL_MS` | `5000` | How often the sweep runs |
-| `SAGA_STALE_MS` | `10000` | A saga is "stuck" if untouched this long |
-| `SAGA_MAX_ATTEMPTS` | `20` | Stop retrying after this many failures |
+`scripts/area-c-saga-recovery.ps1` -> `docs/evidence/area-c-saga-recovery.txt`
 
-## 4. How to check it works
-
-### 4.1 Test suites (results on 2026-11-07)
-
-```
-docker compose up -d --build trips
-docker compose run --rm trips-test     # 22/22 pass (unchanged count)
-docker compose run --rm e2e-test       # 4/5 pass
-```
-
-The one e2e failure ("the browser journey still works", redirect to `/login?next=/web/trips`) was
-**already failing on `main` before this change** - it is a web-cookie/auth issue on `/web/trips`,
-not related to the saga. Owner: Area A/B.
-
-### 4.2 Look at the sagas
-
-```
-docker compose exec trips-db psql -U trips -d trips -c "SELECT trip_id, state, attempts, last_error FROM completion_sagas ORDER BY trip_id DESC LIMIT 10;"
-```
-
-(On Windows PowerShell 5.1, do not wrap this in `sh -c '...'` - PowerShell drops the inner quotes.)
-
-### 4.3 The failure demo (the main evidence)
-
-```
-powershell -ExecutionPolicy Bypass -File scripts\area-c-saga-recovery.ps1
-```
-
-It requests and starts a trip, **pauses the monolith**, completes the trip (gets `503`), unpauses the
-monolith, and then waits **without any retry by hand**. Output saved in
-`docs/evidence/area-c-saga-recovery.txt`. The run on 2026-11-07:
+It starts a trip, **pauses the monolith**, completes the trip (`503`), unpauses the monolith, and
+waits with **no retry by hand**. Results (2026-11-07 on the C branch, and again 2026-11-09 on the
+combined B + C + D code):
 
 - after the failed request: saga `started`, `attempts = 1`, `last_error = monolith service unavailable`
-- 13 s after the monolith came back: saga `completed`, trip `completed`
+- ~13 s after the monolith came back: saga `completed`, trip `completed`
 - driver balance changed by **10191 = exactly one trip's earning**, although settle was called twice
-- a repeated "complete" returned the same payment (id 11)
+- a repeated "complete" returned the same payment
 
 `pause` (not `stop`) is deliberate: the paused monolith still receives the settle request and
-processes it **after** Trips has timed out - case 4 above, the one that would double-charge without
-idempotency. The script is PowerShell; a teammate on macOS/Linux can follow the same steps by hand
-or port it to bash for the week-14 `scripts/beat*.sh` demo scripts.
+processes it **after** Trips has timed out - case 4 above, the one that would double-charge
+without idempotency.
 
-## 5. Notes for the other areas
+---
 
-- **Area B (Keycloak):** no impact. The saga does not read tokens; the sweep runs with no user.
-  Keep `/internal/settlements` and `/internal/refunds` reachable from Trips after the change.
-- **Area D (retries):** retries with backoff *inside* one HTTP call (in `clients/http.js`) fit fine
-  under the saga - settle/refund are idempotent, so a retried call is safe. The saga's own sweep is
-  the *outer* retry. Suggest: keep D's in-call retries short (a few attempts, total well under
-  `SAGA_STALE_MS`) so a request does not still be retrying when the sweep picks the saga up. If you
-  add idempotency keys on the internal calls, the trip id is already the natural key for these two.
-- **Area E (observability):** useful signals already logged as JSON by Trips:
-  `"msg":"saga recovered"` (with `from` / `to` state) and `"msg":"saga still stuck"` (with
-  `attempts`, `err`). Good metrics/alerts: number of sagas not in a terminal state; any saga with
-  `attempts >= SAGA_MAX_ATTEMPTS` (needs a human); time from `created_at` to `completed`.
+# Part 2 - the event outbox (bid.accepted, trip.dispatched)
 
-## 6. Known limitations (honest list)
+## 5. The problem we fixed
 
-1. **A saga that hits 20 attempts is only logged.** Nothing alerts anyone and there is no admin
-   screen for it. Needs Area E's alert or an admin endpoint.
-2. **Cancel during an in-flight completion ends correct but noisy.** If the driver cancels after the
-   saga started but before settle succeeded, the cancel finds nothing to refund; the saga then
-   settles (charges), fails to complete the cancelled trip, and refunds. Final money is right, but the
-   rider sees a charge and a refund. Possible improvement: check the trip is still `enroute` before
-   settling, or block cancel while a completion saga is in flight.
-3. **A permanent settle error (e.g. a 4xx from the monolith) is retried like a transient one** until
-   the attempt limit. Could be classified and failed fast.
-4. **The outage test is a script, not part of `trips-test`.** The suites cannot pause containers.
-5. **The sweep runs only where `config.schedulerAutostart` is on.** Several Trips replicas would all
-   run it; rule 1 makes that safe, just wasteful.
+Two events that the monolith must act on are raised by Trips:
 
-## 7. Next: step 2 - outbox + RabbitMQ (not started)
+- `bid.accepted` - the monolith notifies the winning driver, the losing drivers and the rider
+- `trip.dispatched` - a scheduled trip went live; the monolith notifies the rider
 
-Today some events still go to the monolith over plain HTTP, best effort (`emit()` in
-`service.js`, used for `trip.dispatched` and `bid.accepted`) - if the monolith is down, the
-notification is lost (decision 4 in `002`). Plan:
+Before step 2 they were sent with `emit()` -> `POST /internal/events`, **after** the trip's
+transaction committed, **best effort** (decision 4 in `002`). So:
 
-1. `trip_events` is already written in the same transaction as each state change - it is our outbox.
-   Add `published_at TEXT NULL`.
-2. A relay in Trips (a timer like the sweep) reads unpublished rows in id order, publishes each to a
-   RabbitMQ exchange (e.g. `trips.events`, routing key = event type), and sets `published_at` only
-   after the broker confirms (publisher confirms).
-3. The monolith consumes the queue and creates notifications. Delivery is at-least-once, so the
-   consumer stores processed event ids and ignores repeats.
-4. Remove `emit()` / `monolith.emitEvent` once the consumer is live.
-5. Evidence: stop RabbitMQ or the monolith, do a bid accept, restart, show the notification
-   arrives exactly once.
+| What happens | Result before step 2 |
+|---|---|
+| Monolith down when a bid is accepted | Notification lost for good (the error was only logged) |
+| Trips crashes between its commit and the HTTP call | Notification lost; nothing records that it was owed |
 
-To start, look at: the `rabbitmq` service in `docker-compose.yml` (user/password come from
-`RABBITMQ_USER` / `RABBITMQ_PASSWORD` in `.env`), `services/trips/package.json` (an AMQP client
-such as `amqplib` must be added), and how the monolith's `/internal/events` and outbox relay work today.
+(`trip.completed` and `trip.cancelled` were already safe: the monolith writes them itself, inside
+the settlement / cancellation transaction.)
 
-## 8. Four-part defence
+## 6. What we built
 
-Course rule: written by the Area C owner in their own words. Points to cover:
+```
+Trips (one transaction):            Trips relay (every 1 s):           Monolith consumer:
+  state change                        read unpublished rows              take message from queue
+  + INSERT INTO outbox      ---->     publish to RabbitMQ       ---->    in ONE transaction:
+                                      wait for broker confirm              remember event_id
+                                      set published_at                     INSERT INTO events (our outbox)
+                                                                         ack
+                                                                       existing relay -> notifications
+```
 
+### 6.1 Trips: the transactional outbox
+
+- New table `outbox` (`id`, `event_id` UUID UNIQUE, `type`, `trip_id`, `payload_json`,
+  `created_at`, `published_at`, `attempts`, `last_error`), with a partial index on unpublished rows.
+- `acceptBid` and `dispatchOne` write the event **in the same transaction** as the state change.
+  If the transaction rolls back, the event never exists; if it commits, the event cannot be lost.
+- A separate table, not `trip_events`: `trip_events` is Trips' own lifecycle log (tests check its
+  exact contents); `outbox` is only for messages to other services.
+- `emit()` was removed from `service.js`.
+
+### 6.2 Trips: the relay (`services/trips/src/relay.js`)
+
+- Every `OUTBOX_INTERVAL_MS` (1 s) it reads unpublished rows **in id order** and publishes each to
+  the topic exchange `trips.events` (routing key = event type), `persistent`, `messageId = event_id`.
+- Uses **publisher confirms**: `published_at` is set only after RabbitMQ confirms it has the message.
+- Broker down: nothing is marked, rows wait, the next tick tries again (log:
+  `rabbitmq unavailable; outbox rows wait`). It stops at the first failure so a later event never
+  overtakes an earlier one.
+- Timeouts on connect (3 s) and confirm (5 s), so a frozen broker cannot hang the relay.
+
+### 6.3 Monolith: the consumer (`monolith/src/consumers/tripEvents.js`)
+
+- Consumes the durable queue `monolith.trip-events` (bound to `bid.accepted` and `trip.dispatched`).
+- For each message, **one SQLite transaction**: `INSERT OR IGNORE` the `event_id` into
+  `consumed_messages`; if it was new, insert the event into the monolith's existing `events` outbox.
+  Then **ack**. The existing relay (`src/relay`) creates the notifications, unchanged.
+- Delivery is **at-least-once** (the relay may re-publish after a crash; the broker redelivers if
+  we die before acking). The `event_id` check makes a repeat a no-op: **exactly one notification**.
+- Our DB fails -> `nack` with requeue after 1 s. A malformed message (bad JSON, unknown type) can
+  never succeed -> logged and dropped.
+- Broker down -> reconnect every 3 s.
+
+### 6.4 Topology is declared by both sides
+
+Both the Trips relay and the monolith consumer declare the exchange, the queue and its bindings
+(declaring is idempotent). Otherwise, if Trips published before the monolith ever started, RabbitMQ
+would drop the message (an exchange with no bound queue). **If you change the queue, change both
+files.**
+
+## 7. Step 2 files
+
+| File | Change |
+|---|---|
+| `services/trips/package.json` | + `amqplib` 0.10.4 |
+| `services/trips/src/config.js` | `rabbitmqUrl`, `outboxIntervalMs` |
+| `services/trips/src/db.js` | Table `outbox` + index; `resetForTests` deletes it |
+| `services/trips/src/repository.js` | `insertOutbox`, `listUnpublished`, `markPublished`, `recordPublishError` |
+| `services/trips/src/service.js` | `dispatchOne` and `acceptBid` write to the outbox in-transaction; `emit()` removed |
+| `services/trips/src/relay.js` | **new** - the outbox relay |
+| `services/trips/src/server.js` | `startOutboxRelay()` timer; closes the connection on shutdown |
+| `monolith/package.json`, `package-lock.json` | + `amqplib` 0.10.4 |
+| `monolith/src/config.js` | `rabbitmqUrl`, `consumerAutostart` (off in tests, like the relay) |
+| `monolith/src/consumers/tripEvents.js` | **new** - the consumer; creates `consumed_messages` |
+| `monolith/src/server.js` | starts / stops the consumer |
+| `docker-compose.yml` | `RABBITMQ_URL` for trips and monolith; both `depends_on: rabbitmq` |
+
+Settings: `RABBITMQ_URL`, `OUTBOX_INTERVAL_MS` (1000), `CONSUMER_AUTOSTART`.
+The RabbitMQ user/password in `RABBITMQ_URL` come from `.env`; keep them free of `@ : / #`.
+
+## 8. Step 2 evidence
+
+### 8.1 Normal path
+
+`docker compose run --rm e2e-test`: **"bidding through the gateway ... the loser is told" passes**
+(it failed on step 2a, when Trips published but nothing consumed yet). The monolith log shows each
+event once: `"msg":"trip event consumed","result":"stored"`.
+
+### 8.2 Outages
+
+`scripts/area-c-outbox-recovery.ps1` -> `docs/evidence/area-c-outbox-recovery.txt`
+
+A rider opens a bidding trip; kiat bids (wins), preecha bids (loses); the rider accepts kiat's bid.
+Run on 2026-11-09:
+
+**A. Monolith paused during the accept**
+- accept bid -> **200** (Trips does not need the monolith to accept a bid)
+- outbox row `published = t`; queue `monolith.trip-events`: `messages_unacknowledged = 1`
+  (delivered to the frozen consumer, not acked, so not deleted)
+- monolith unpaused -> preecha notified **1** time within 2 s; 5 s later still 1; queue back to 0
+
+**B. RabbitMQ stopped during the accept**
+- accept bid -> **200** (the rider is not blocked by the broker)
+- outbox row `published = f`; Trips log repeats `rabbitmq unavailable; outbox rows wait`,
+  `pending: 1` (`ETIMEDOUT`, then `ECONNREFUSED` every tick)
+- RabbitMQ started -> row `published = t` after ~9 s -> preecha notified **1** time; 5 s later still 1
+
+Result: `PASS: both outages delayed the notification; neither lost it nor sent it twice.`
+Before step 2, both scenarios lost the notification.
+
+---
+
+# Part 3 - for the rest of the team
+
+## 9. Test status on the combined code (2026-11-09)
+
+| Suite | Result | Note |
+|---|---|---|
+| `pricing-test` | 9/9 | |
+| `monolith-test` | 40/40 | the consumer does not start in tests (`consumerAutostart` off) |
+| `e2e-test` | 3/5 | **bidding now passes.** Failing: *happy path* at its last line (`events.body.map is not a function`) and *browser journey* (`/login?next=/web/trips`) |
+| `trips-test` | 18/22 | failing tests all call `/internal/*` directly and get `401` |
+
+The remaining failures are **not caused by Area C**: they come from the service-token check on
+`/internal/*` (Area B) - the test's call to `/internal/trips/:id/events` or `/internal/settlements`
+is refused, so the body is an error object instead of a list. They already failed on
+`area-d-resilience` before step 2. Note for Area B: Keycloak has no healthcheck and no service
+waits for it, so tests started too early can also fail to get a token.
+
+## 10. Notes for the other areas
+
+- **Area B (Keycloak):** the broker path uses RabbitMQ credentials, not Keycloak tokens. Nothing
+  calls `POST /internal/events` any more (see limitation 4). Settle / refund / cancellations still
+  go over `/internal/*` with service tokens.
+- **Area D (retries):** in-call retries (`clients/http.js`) sit under the saga's outer retry;
+  settle/refund are idempotent by trip id and Idempotency-Key. Keep in-call retries well under
+  `SAGA_STALE_MS`. The relay and consumer have their own retry (every tick / every 3 s); they do
+  not use `clients/http.js`.
+- **Area E (observability):** useful signals already logged as JSON:
+  Trips - `saga recovered`, `saga still stuck`, `outbox published`, `rabbitmq unavailable; outbox rows wait`, `outbox publish failed; will retry`;
+  monolith - `trip-events consumer started`, `trip event consumed` (`result: stored | duplicate`), `malformed trip event dropped`.
+  Good metrics / alerts: sagas not in a terminal state; sagas at the attempt limit; unpublished outbox
+  rows and the age of the oldest; queue depth of `monolith.trip-events` (RabbitMQ exposes it).
+
+## 11. Known limitations (honest list)
+
+1. **A saga that hits 20 attempts is only logged.** No alert, no admin screen.
+2. **Cancel during an in-flight completion ends correct but noisy** (charge then refund). Could check
+   the trip is still `enroute` before settling, or block cancel while a saga is in flight.
+3. **A permanent settle error (4xx) is retried like a transient one** until the attempt limit.
+4. **Dead code left on purpose for one release:** `monolith.emitEvent` in Trips and
+   `POST /internal/events` in the monolith are no longer called. Remove once everyone has merged.
+5. **No dead-letter queue.** A malformed message is logged and dropped. Fine for two event types
+   we produce ourselves; a DLQ would be the next step.
+6. **`consumed_messages` grows forever.** It needs a retention job (e.g. delete ids older than a
+   few days - longer than any redelivery can take).
+7. **`consumed_messages` is created by the consumer at start**, not in the monolith's schema
+   bootstrap. Move it there if the monolith gets real migrations.
+8. **When the broker is unreachable, `attempts` on outbox rows is not increased** (the failure is
+   on connect, not on a row); the log line is the evidence. `attempts` counts per-row publish failures.
+9. **Ordering is per Trips outbox only.** Fine today (one producer); several Trips replicas would
+   need a lock on the relay (e.g. `SELECT ... FOR UPDATE SKIP LOCKED`).
+10. **The outage scripts are PowerShell.** Teammates on macOS/Linux: `pwsh` (`brew install powershell`)
+    or port to bash for the week-14 `scripts/beat*.sh`.
+
+## 12. Four-part defence (write this yourself, in your own words)
+
+Course rule: written by the Area C owner. One per seam/decision; prompts only.
+
+**Saga**
 - **Claim:**
-- **Alternative we rejected (stated fairly):** (e.g. a distributed transaction / 2PC across both
-  databases, or keeping the in-memory version and relying on the driver to retry)
-- **Evidence from our own runs that would read differently under that alternative:**
-  (e.g. section 4.3: what would the saga table, trip status and driver balance have shown?)
-- **Tradeoff we accept:** (e.g. eventual consistency: for ~10-15 s the rider is charged while the
-  trip still shows `enroute`; one more table and a background timer)
+- **Alternative we rejected (stated fairly):** (e.g. 2PC across both databases; or the in-memory version + driver retries)
+- **Evidence from our own runs that would read differently under that alternative:** (section 4)
+- **Tradeoff we accept:** (e.g. ~10-15 s where the rider is charged and the trip still shows `enroute`)
+
+**Outbox + broker**
+- **Claim:**
+- **Alternative we rejected (stated fairly):** (e.g. keep HTTP `emit()` with retries; or publish to RabbitMQ directly after commit, without an outbox)
+- **Evidence from our own runs that would read differently under that alternative:** (section 8.2, scenarios A and B)
+- **Tradeoff we accept:** (e.g. at-least-once + a dedup table; a notification can arrive seconds late; one more moving part to run)
