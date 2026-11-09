@@ -4,6 +4,7 @@
 const config = require("./config");
 const db = require("./db");
 const service = require("./service");
+const relay = require("./relay");
 const { buildApp } = require("./app");
 
 async function waitForDb(attempts = 30) {
@@ -56,11 +57,30 @@ function startSagaRecovery() {
   return timer;
 }
 
+// Area C step 2: publish outbox rows to RabbitMQ (see src/relay.js).
+let relaying = false;
+function startOutboxRelay() {
+  const timer = setInterval(async () => {
+    if (relaying) return;
+    relaying = true;
+    try {
+      await relay.relayOnce();
+    } catch (err) {
+      console.error(JSON.stringify({ level: "error", service: "trips", msg: "outbox relay tick failed", err: err.message }));
+    } finally {
+      relaying = false;
+    }
+  }, config.outboxIntervalMs);
+  timer.unref();
+  return timer;
+}
+
 async function main() {
   await waitForDb();
   await db.migrateAndSeed();
   const timer = config.schedulerAutostart ? startScheduler() : null;
   const sagaTimer = config.schedulerAutostart ? startSagaRecovery() : null;
+  const outboxTimer = config.schedulerAutostart ? startOutboxRelay() : null;
   const server = buildApp().listen(config.port, () => {
     console.log(JSON.stringify({ level: "info", service: "trips", msg: "listening", port: config.port }));
   });
@@ -68,6 +88,8 @@ async function main() {
   const shutdown = () => {
     if (timer) clearInterval(timer);
     if (sagaTimer) clearInterval(sagaTimer);
+    if (outboxTimer) clearInterval(outboxTimer);
+    relay.close();
     server.close(() => db.pool.end().finally(() => process.exit(0)));
     setTimeout(() => process.exit(1), 10_000).unref();
   };

@@ -12,6 +12,7 @@
     "test": "node --test --test-concurrency=1"
   },
   "dependencies": {
+    "amqplib": "0.10.4",
     "express": "4.19.2",
     "jose": "5.9.6",
     "pg": "8.13.1",

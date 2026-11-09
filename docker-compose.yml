@@ -110,12 +110,16 @@ services:
       # Area B: Trips calls Pricing as itself (Keycloak client "trips-service").
       KEYCLOAK_TOKEN_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/token
       TRIPS_CLIENT_SECRET: ${TRIPS_CLIENT_SECRET:?set TRIPS_CLIENT_SECRET in .env}
+      # Area C: the outbox relay publishes integration events here.
+      RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
     expose:
       - "3001"
     depends_on:
       trips-db:
         condition: service_healthy
       pricing:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
     # healthcheck comes from services/trips/Dockerfile (GET /ready = database answers)
     mem_limit: 256m

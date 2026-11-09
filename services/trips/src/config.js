@@ -30,6 +30,9 @@ module.exports = Object.freeze({
   httpRetries: Number(process.env.HTTP_RETRIES || 2),
   httpRetryBaseMs: Number(process.env.HTTP_RETRY_BASE_MS || 100),
   firstTripId: 7001, // same deterministic first id as the monolith
+    // Area C: integration events go to RabbitMQ through the outbox relay (src/relay.js).
+  rabbitmqUrl: process.env.RABBITMQ_URL || "amqp://guest:guest@localhost:5672",
+  outboxIntervalMs: Number(process.env.OUTBOX_INTERVAL_MS || 1000),
   schedulerIntervalMs: Number(process.env.SCHEDULER_INTERVAL_MS || 1000),
   schedulerAutostart:
     process.env.SCHEDULER_AUTOSTART != null ? process.env.SCHEDULER_AUTOSTART === "true" : NODE_ENV !== "test",
