@@ -1,0 +1,104 @@
+﻿
+== Setup: the seeded drivers
+kiat (will win) and preecha (will lose) logged in
+
+== A. Bidding trip with two bids
+trip 7025; preecha's notifications about it so far: 0
+
+== A. Freeze the monolith, then the rider accepts kiat's bid
+accept bid -> HTTP 200  (Trips does not need the monolith to accept a bid)
+Trips' outbox: the event is already published to RabbitMQ
+ id |     type     | trip_id | published | attempts | last_error 
+----+--------------+---------+-----------+----------+------------
+  7 | bid.accepted |    7025 | t         |        0 | 
+(1 row)
+
+RabbitMQ queue: the message is held for the frozen consumer (ready or unacknowledged)
+name	messages_ready	messages_unacknowledged
+monolith.trip-events	0	1
+
+== A. Unfreeze the monolith. Nobody retries by hand.
+  + 2s  notifications for preecha about trip 7025: 1
+  5 s later, still: 1
+name	messages_ready	messages_unacknowledged
+monolith.trip-events	0	0
+
+== B. Bidding trip with two bids
+trip 7026; preecha's notifications about it so far: 0
+
+== B. Stop RabbitMQ, then the rider accepts kiat's bid
+accept bid -> HTTP 200  (the rider is not blocked by the broker being down)
+Trips' outbox: the event waits, unpublished, and the relay keeps trying
+ id |     type     | trip_id | published | attempts | last_error 
+----+--------------+---------+-----------+----------+------------
+  8 | bid.accepted |    7026 | f         |        0 | 
+(1 row)
+
+
+== B. Start RabbitMQ again. Nobody retries by hand.
+  + 2s  outbox row published: False
+  + 5s  outbox row published: False
+  + 7s  outbox row published: False
+  + 9s  outbox row published: True
+ id |     type     | trip_id | published | attempts | last_error 
+----+--------------+---------+-----------+----------+------------
+  8 | bid.accepted |    7026 | t         |        0 | 
+(1 row)
+
+  + 2s  notifications for preecha about trip 7026: 1
+  5 s later, still: 1
+
+== Result
+A (monolith down): preecha notified 1 time(s) about trip 7025
+B (RabbitMQ down): preecha notified 1 time(s) about trip 7026
+
+PASS: both outages delayed the notification; neither lost it nor sent it twice.
+
+== trips log during the RabbitMQ outage (scenario B) ==
+
+trips-1  | {"level":"info","service":"trips","msg":"rabbitmq connected","exchange":"trips.events"}
+trips-1  | {"level":"info","service":"trips","msg":"outbox published","count":1}
+trips-1  | {"level":"info","service":"trips","msg":"outbox published","count":1}
+trips-1  | {"level":"info","service":"trips","msg":"outbox published","count":1}
+trips-1  | {"level":"info","service":"trips","msg":"outbox published","count":1}
+trips-1  | {"level":"warn","service":"trips","msg":"rabbitmq unavailable; outbox rows 
+wait","pending":1,"err":"connect ETIMEDOUT"}
+trips-1  | {"level":"warn","service":"trips","msg":"rabbitmq unavailable; outbox rows 
+wait","pending":1,"err":"connect ECONNREFUSED 172.18.0.4:5672"}
+trips-1  | {"level":"warn","service":"trips","msg":"rabbitmq unavailable; outbox rows 
+wait","pending":1,"err":"connect ECONNREFUSED 172.18.0.4:5672"}
+trips-1  | {"level":"warn","service":"trips","msg":"rabbitmq unavailable; outbox rows 
+wait","pending":1,"err":"connect ECONNREFUSED 172.18.0.4:5672"}
+trips-1  | {"level":"warn","service":"trips","msg":"rabbitmq unavailable; outbox rows 
+wait","pending":1,"err":"connect ECONNREFUSED 172.18.0.4:5672"}
+trips-1  | {"level":"warn","service":"trips","msg":"rabbitmq unavailable; outbox rows 
+wait","pending":1,"err":"connect ECONNREFUSED 172.18.0.4:5672"}
+trips-1  | {"level":"warn","service":"trips","msg":"rabbitmq unavailable; outbox rows 
+wait","pending":1,"err":"connect ECONNREFUSED 172.18.0.4:5672"}
+trips-1  | {"level":"warn","service":"trips","msg":"rabbitmq unavailable; outbox rows 
+wait","pending":1,"err":"connect ECONNREFUSED 172.18.0.4:5672"}
+trips-1  | {"level":"warn","service":"trips","msg":"rabbitmq unavailable; outbox rows 
+wait","pending":1,"err":"connect ECONNREFUSED 172.18.0.4:5672"}
+trips-1  | {"level":"info","service":"trips","msg":"rabbitmq connected","exchange":"trips.events"}
+trips-1  | {"level":"info","service":"trips","msg":"outbox published","count":1}
+trips-1  | {"level":"info","service":"trips","msg":"outbox published","count":1}
+trips-1  | {"level":"warn","service":"trips","msg":"rabbitmq unavailable; outbox rows 
+wait","pending":1,"err":"connect ETIMEDOUT"}
+trips-1  | {"level":"warn","service":"trips","msg":"rabbitmq unavailable; outbox rows 
+wait","pending":1,"err":"connect ETIMEDOUT"}
+trips-1  | {"level":"warn","service":"trips","msg":"rabbitmq unavailable; outbox rows 
+wait","pending":1,"err":"connect ECONNREFUSED 172.18.0.4:5672"}
+trips-1  | {"level":"warn","service":"trips","msg":"rabbitmq unavailable; outbox rows 
+wait","pending":1,"err":"connect ECONNREFUSED 172.18.0.4:5672"}
+trips-1  | {"level":"warn","service":"trips","msg":"rabbitmq unavailable; outbox rows 
+wait","pending":1,"err":"connect ECONNREFUSED 172.18.0.4:5672"}
+trips-1  | {"level":"warn","service":"trips","msg":"rabbitmq unavailable; outbox rows 
+wait","pending":1,"err":"connect ECONNREFUSED 172.18.0.4:5672"}
+trips-1  | {"level":"warn","service":"trips","msg":"rabbitmq unavailable; outbox rows 
+wait","pending":1,"err":"connect ECONNREFUSED 172.18.0.4:5672"}
+trips-1  | {"level":"warn","service":"trips","msg":"rabbitmq unavailable; outbox rows 
+wait","pending":1,"err":"connect ECONNREFUSED 172.18.0.4:5672"}
+trips-1  | {"level":"info","service":"trips","msg":"rabbitmq connected","exchange":"trips.events"}
+trips-1  | {"level":"info","service":"trips","msg":"outbox published","count":1}
+
+
