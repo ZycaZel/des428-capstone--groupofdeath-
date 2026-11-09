@@ -20,6 +20,7 @@ const { parseId } = require("../util/parseId");
 const { NotFoundError, ConflictError } = require("../middleware/error");
 const { insertEvent: insertOutboxEvent } = require("../db/events");
 const { withIdempotency } = require("../db/idempotency");
+const faults = require("./faults"); // Area D
 const driversRepository = require("../modules/drivers/repository");
 const paymentsService = require("../modules/payments/service");
 const paymentsRepository = require("../modules/payments/repository");
@@ -76,6 +77,7 @@ router.get("/internal/drivers/:id", (req, res) => {
 });
 
 router.post("/internal/settlements", validateBody(settlementSchema), (req, res) => {
+  if (faults.settlementIsDown(res)) return; // Area D fault switch "down": nothing is saved
   const { trip_id: tripId, rider_id: riderId, driver_id: driverId, fare_cents: fareCents } = req.body;
   const driverEarning = driverEarningOf(fareCents);
 
@@ -103,8 +105,10 @@ router.post("/internal/settlements", validateBody(settlementSchema), (req, res) 
     }, req.caller || "service")
   ).immediate();
 
+  if (result.replayed === false && result.statusCode === 201) faults.recordWrite(tripId);
   if (result.replayed) res.set("Idempotent-Replayed", "true");
-  res.status(result.statusCode).json(result.body);
+  // Area D fault switches "lost-reply" / "slow-reply" act here, AFTER the write committed.
+  faults.reply(req, () => res.status(result.statusCode).json(result.body));
 });
 
 router.post("/internal/trip-cancellations", validateBody(cancellationSchema), (req, res) => {
@@ -134,5 +138,7 @@ router.post("/internal/events", validateBody(eventSchema), (req, res) => {
   const eventId = getDb().transaction(() => insertOutboxEvent(type, aggType, aggId, payload))();
   res.status(201).json({ id: eventId });
 });
+
+router.use(faults.router); // Area D: /internal/faults (only when enabled)
 
 module.exports = router;

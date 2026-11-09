@@ -51,6 +51,8 @@ const config = Object.freeze({
   // Trips (+ bidding, scheduled rides) is its own service too (services/trips).
   tripsUrl: process.env.TRIPS_URL || "http://localhost:3001",
   tripsTimeoutMs: parseInt(process.env.TRIPS_TIMEOUT_MS, 10) || 5000,
+  // Area D: fault switches on /internal/settlements for the failure demo (off unless "true").
+  enableFaultSwitches: process.env.ENABLE_FAULT_SWITCHES === "true",
   // The vehicle-class + zone catalog is tiny reference data; we cache it and refresh it this often.
   catalogRefreshMs: parseInt(process.env.CATALOG_REFRESH_MS, 10) || 60_000,
 });
