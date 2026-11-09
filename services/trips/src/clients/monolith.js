@@ -13,7 +13,7 @@ const { UnavailableError } = require("../errors");
 // aud=monolith-api). The monolith checks the token; nginx hiding /internal/ is no longer the only guard.
 const serviceToken = createServiceTokenSource({ ...config.serviceClient, timeoutMs: config.httpTimeoutMs });
 
-async function call(method, path, body, requestId) {
+async function call(method, path, body, requestId, options = {}) {
   let token;
   try {
     token = await serviceToken();
@@ -22,12 +22,12 @@ async function call(method, path, body, requestId) {
     throw new UnavailableError("monolith unavailable");
   }
   try {
-    return await callJson("monolith", config.monolithUrl, method, path, body, requestId, token);
+    return await callJson("monolith", config.monolithUrl, method, path, body, requestId, token, options);
   } catch (err) {
     if (err.tokenRejected === undefined) throw err;
     // Our cached token was refused (e.g. Keycloak restarted with new keys): get a fresh one, try once more.
     serviceToken.invalidate();
-    return callJson("monolith", config.monolithUrl, method, path, body, requestId, await serviceToken());
+    return callJson("monolith", config.monolithUrl, method, path, body, requestId, await serviceToken(), options);
   }
 }
 
@@ -49,7 +49,7 @@ function settleTrip({ tripId, riderId, driverId, fareCents }, requestId) {
     rider_id: riderId,
     driver_id: driverId,
     fare_cents: fareCents,
-  }, requestId);
+  }, requestId, { idempotencyKey: `settlement:${tripId}` }); // Area D: safe to retry
 }
 
 // After a cancellation: refund the rider if the trip was charged AND queue the trip.cancelled
@@ -66,7 +66,9 @@ function settleCancellation({ tripId, riderId, driverId, cancelledBy }, requestI
 
 // Compensating action only: undo a charge for a trip that did NOT end up completed.
 async function refundTrip({ tripId, riderId }, requestId) {
-  const r = await call("POST", "/internal/refunds", { trip_id: tripId, rider_id: riderId }, requestId);
+  const r = await call("POST", "/internal/refunds", { trip_id: tripId, rider_id: riderId }, requestId, {
+    idempotencyKey: `refund:${tripId}`, // Area D: refunds are idempotent by trip id, so safe to retry
+  });
   return r ? r.refunded_payment : null;
 }
 

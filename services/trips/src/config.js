@@ -26,6 +26,9 @@ module.exports = Object.freeze({
   pricingUrl: process.env.PRICING_URL || "http://localhost:3003",
   monolithUrl: process.env.MONOLITH_URL || "http://localhost:8080",
   httpTimeoutMs: Number(process.env.HTTP_TIMEOUT_MS || 2000),
+  // Area D: retries for calls that are safe to repeat (GET, or a write with an Idempotency-Key).
+  httpRetries: Number(process.env.HTTP_RETRIES || 2),
+  httpRetryBaseMs: Number(process.env.HTTP_RETRY_BASE_MS || 100),
   firstTripId: 7001, // same deterministic first id as the monolith
   schedulerIntervalMs: Number(process.env.SCHEDULER_INTERVAL_MS || 1000),
   schedulerAutostart:
