@@ -58,9 +58,10 @@ docker compose run --rm monolith-test    # the monolith's own suite (prices trip
 
 | Script | Shows | Expected |
 |---|---|---|
+| `bash scripts/beat2-failure-recovery.sh` | the settlement call survives three injected failures (reply lost after the write, reply slower than the timeout, settlements down for 8 s): each trip completes and the driver is credited once | last line `RESULT  pass 16  fail 0` (about 40 s). Saved runs: `docs/evidence/beat2-*.txt` |
 | `bash scripts/beat3-auth-rejection.sh` | every service refuses bad tokens itself: no token, tampered signature, HS256 forgery, a real expired token, wrong audience, a user token on `/internal`, another rider's trip | last line `RESULT  pass 27  fail 0` (about 40 s: it waits for a real token to expire). Saved runs: `docs/evidence/beat3-*.txt` |
 
-TODO (week 14): `scripts/beat1-happy-path.sh`, `scripts/beat2-...`, `scripts/beat4-find-the-trace.sh`, each with expected output.
+TODO (week 14): `scripts/beat1-happy-path.sh`, `scripts/beat4-find-the-trace.sh`, each with expected output.
 
 ## Security (Area B)
 
@@ -81,6 +82,14 @@ Changing the realm: make the change in the Keycloak console, then run `./scripts
 It writes `keycloak/bangkok-ride-realm.json` without signing keys, with `${...}` placeholders instead of
 client secrets, and without users created by test runs (`KEEP_ALL_USERS=1` keeps a new seed user).
 Commit that file; never commit `.env`.
+
+## Resilience (Area D)
+
+The settlement call (Trips -> monolith) has a 2 s timeout, up to 3 attempts with exponential backoff
+and full jitter, and an `Idempotency-Key`, so a retried payment is saved once. Fault switches on the
+monolith (`ENABLE_FAULT_SWITCHES`, demo only) inject a lost reply, a slow reply and an outage; beat 2
+shows each one survived. The bid-place vs bid-accept race is fixed with a row share-lock.
+Details: [ADR 005](docs/decisions/005-survive-failure.md).
 
 ## Layout
 
