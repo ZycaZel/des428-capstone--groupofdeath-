@@ -432,6 +432,15 @@ async function listAll({ page, size }) {
 
 // ---- bidding (moved from src/modules/bidding) -------------------------------------------------
 
+// Area D test hook: a pause between placeBid's check and its insert (0 = off, the normal case).
+// It only WIDENS the race window so the race can be shown on demand; it creates no new race.
+let bidRaceWindowMs = 0;
+function setBidRaceWindow(ms) {
+  bidRaceWindowMs = Math.max(0, Math.min(Number(ms) || 0, 5000));
+  return bidRaceWindowMs;
+}
+const pauseForRaceWindow = () => (bidRaceWindowMs > 0 ? new Promise((r) => setTimeout(r, bidRaceWindowMs)) : null);
+
 async function placeBid(tripId, driverId, { amount_cents, note }, requestId) {
   await monolith.assertDriverApproved(driverId, requestId);
   const trip = await repo.findById(db.pool, tripId);
@@ -440,6 +449,7 @@ async function placeBid(tripId, driverId, { amount_cents, note }, requestId) {
   if (trip.max_fare_cents != null && amount_cents > trip.max_fare_cents) {
     throw new BadRequestError(`bid exceeds the rider's max fare of ${trip.max_fare_cents}`);
   }
+  await pauseForRaceWindow(); // Area D test hook
   const id = await repo
     .insertBid(db.pool, { tripId, driverId, amountCents: amount_cents, note })
     .catch(conflictOnUnique("you already have a bid on this trip"));
@@ -508,6 +518,7 @@ async function listBidsForDriver(driverId, { page, size }) {
 }
 
 module.exports = {
+  setBidRaceWindow,
   toPublicTrip, toPublicBid, requestTrip, acceptTrip, startTrip, completeTrip, recoverStuckSagas, cancelTrip,
   driverCancelTrip, dispatchTrip, dispatchDueScheduledTrips, getTrip, listTrips, listAvailable,
   listAll, placeBid, listBidsForTrip, acceptBid, withdrawBid, listBidsForDriver,

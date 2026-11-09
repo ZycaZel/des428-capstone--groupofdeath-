@@ -222,6 +222,13 @@ function buildApp() {
     res.json({ dispatched: await service.dispatchDueScheduledTrips(now) });
   }));
 
+  // Area D: widen placeBid's race window on demand (race test / demo). Only with ENABLE_FAULT_SWITCHES.
+  if (config.enableFaultSwitches) {
+    app.post("/internal/faults/bid-race-window", h(async (req, res) => {
+      res.json({ ms: service.setBidRaceWindow(req.body && req.body.ms) });
+    }));
+  }
+
   if (config.enableTestReset) {
     app.post("/internal/test/reset", h(async (_req, res) => {
       await db.resetForTests();

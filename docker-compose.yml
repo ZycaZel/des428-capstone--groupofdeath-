@@ -100,6 +100,7 @@ services:
       MONOLITH_URL: http://monolith:8080
       HTTP_TIMEOUT_MS: "2000"
       ENABLE_TEST_RESET: ${TRIPS_ENABLE_TEST_RESET:-false}
+      ENABLE_FAULT_SWITCHES: "true"   # Area D: race-window hook (hidden by nginx, needs the monolith token)
       # Area B: Keycloak tokens. Issuer = the public address Keycloak writes into tokens;
       # JWKS = the Docker-network address Trips fetches the public keys from.
       KEYCLOAK_ISSUER: http://localhost:8081/realms/bangkok-ride

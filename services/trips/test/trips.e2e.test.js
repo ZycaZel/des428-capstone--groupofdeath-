@@ -439,3 +439,35 @@ faultTest("Area D fault 3: settlements down for a window -> refused without savi
     faultAssert.equal((await faultsNow()).writes[String(tripId)], 1, "saved exactly once");
   } finally { await clearFaults(); }
 });
+
+// ---- Area D: the bid-place vs bid-accept race ----
+// The README names the bid-accept race and guards accept-vs-withdraw. Placing a bid was not guarded:
+// placeBid checked "status = bidding" and inserted in two separate steps, so a bid accepted in
+// between left the new bid 'pending' on a matched trip. The hook widens that gap to 300 ms so the
+// two requests reliably meet inside it.
+const { test: raceTest } = require("node:test");
+const raceAssert = require("node:assert/strict");
+const setBidRaceWindow = (ms) => trips.post("/internal/faults/bid-race-window").set(monolithAuthHeader()).send({ ms });
+
+raceTest("Area D race: a bid placed while another bid is accepted never stays pending on a matched trip", async () => {
+  const r = await rider("Race Rider");
+  const a = await driver("Race A");
+  const b = await driver("Race B");
+  const trip = await biddingTrip(r);
+  const bidA = await trips.post(`/trips/${trip.id}/bids`).set(auth(a.token)).send({ amount_cents: 15000 });
+  raceAssert.equal(bidA.status, 201);
+  raceAssert.equal((await setBidRaceWindow(300)).status, 200, "race-window hook available");
+  try {
+    const [placed, accepted] = await Promise.all([
+      trips.post(`/trips/${trip.id}/bids`).set(auth(b.token)).send({ amount_cents: 14000 }),
+      new Promise((ok) => setTimeout(ok, 100)).then(() =>
+        trips.post(`/trips/${trip.id}/bids/${bidA.body.id}/accept`).set(auth(r.token))),
+    ]);
+    raceAssert.equal(accepted.status, 200, "the rider accepted bid A");
+    const bids = (await trips.get(`/trips/${trip.id}/bids`).set(auth(r.token))).body;
+    const pending = bids.filter((x) => x.status === "pending");
+    raceAssert.deepEqual(pending, [], `no bid may stay pending on a matched trip (B's bid answered ${placed.status})`);
+  } finally {
+    await setBidRaceWindow(0);
+  }
+});
