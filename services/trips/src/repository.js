@@ -190,6 +190,14 @@ async function insertBid(q, { tripId, driverId, amountCents, note }) {
   return one(r).id;
 }
 
+// Area D race fix: read the trip for placeBid and hold a SHARE lock on its row until our
+// transaction ends. A bid accept UPDATEs this row, so it waits for our insert (and then rejects our
+// bid with the other losers), or we wait for it (and then see the trip is no longer bidding).
+// SHARE, not UPDATE: many drivers can still bid on the same trip at the same time.
+async function findTripForBidLocked(q, tripId) {
+  return one(await q.query("SELECT id, status, max_fare_cents FROM trips WHERE id = $1 FOR SHARE", [tripId]));
+}
+
 async function findBidById(q, id) {
   return one(await q.query(`SELECT ${BID_COLS} FROM bids WHERE id = $1`, [id]));
 }
@@ -302,6 +310,7 @@ async function listStuckSagas(q, olderThanIso, maxAttempts, limit = 50) {
 }
 
 module.exports = {
+  findTripForBidLocked,
   insertTrip, findById, listForRider, countForRider, listForDriver, countForDriver, listAvailable,
   listAll, countAll, acceptAtomic, matchFromBidding, dispatchScheduledAtomic, listDueScheduled,
   startAtomic, completeAtomic, cancelByRiderAtomic, cancelByDriverAtomic, insertEvent, listEvents,
