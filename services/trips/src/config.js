@@ -35,4 +35,6 @@ module.exports = Object.freeze({
     process.env.SCHEDULER_AUTOSTART != null ? process.env.SCHEDULER_AUTOSTART === "true" : NODE_ENV !== "test",
   // Lets the end-to-end tests wipe this service's tables between files. NEVER on in production.
   enableTestReset: process.env.ENABLE_TEST_RESET === "true",
+  // Area D: fault/race hooks for the failure demo and the race test (off unless "true").
+  enableFaultSwitches: process.env.ENABLE_FAULT_SWITCHES === "true",
 });
