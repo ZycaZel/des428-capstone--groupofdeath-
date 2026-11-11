@@ -110,4 +110,10 @@ function listForRider(riderId, { page, size }) {
   return { items: rows.map(toPublicRating), total, page, size };
 }
 
-module.exports = { rateTrip, rateTripByDriver, listForDriver, listForRider, toPublicRating };
+// Area B (BOLA fix): what a stranger may see of someone's reviews. The reputation, yes; the trip,
+// the other person and the exact time, no (together they rebuild who rode with whom, and when).
+function toPublicReview(r) {
+  return { reviewer_role: r.reviewer_role, stars: r.stars, comment: r.comment, reviewed_on: String(r.created_at).slice(0, 10) };
+}
+
+module.exports = { rateTrip, rateTripByDriver, listForDriver, listForRider, toPublicRating, toPublicReview };
