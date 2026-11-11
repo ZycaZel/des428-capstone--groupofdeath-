@@ -370,3 +370,36 @@ areaBTest("Area B: Trips /internal accepts only the monolith's service token", a
   areaBAssert.equal((await trips.get(path).set("Authorization", `Bearer ${login.body.token}`)).status, 403, "a rider's own token");
   areaBAssert.equal((await trips.get(path).set("Authorization", good)).status, 200, "monolith service token");
 });
+
+// ---- Area B: BOLA in the inherited public ratings endpoints ----
+// GET /drivers/:id/ratings and /riders/:id/ratings need no login and returned every review with its
+// trip_id, rider_id and driver_id and an exact timestamp: anyone could walk the ids and rebuild who
+// rode with whom, and when. The reputation is meant to be public; the trips and people behind it are not.
+const { test: bolaTest } = require("node:test");
+const bolaAssert = require("node:assert/strict");
+
+bolaTest("Area B BOLA: a driver's public ratings do not reveal trips or riders to strangers", async () => {
+  const r = await rider("Bola Rider");
+  const d = await driver("Bola Driver");
+  const stranger = await rider("Stranger");
+  const trip = await biddingTrip(r);
+  const bid = await trips.post(`/trips/${trip.id}/bids`).set(auth(d.token)).send({ amount_cents: 11000 });
+  bolaAssert.equal((await trips.post(`/trips/${trip.id}/bids/${bid.body.id}/accept`).set(auth(r.token))).status, 200);
+  bolaAssert.equal((await trips.post(`/trips/${trip.id}/start`).set(auth(d.token))).status, 200);
+  bolaAssert.equal((await trips.post(`/trips/${trip.id}/complete`).set(auth(d.token))).status, 200);
+  bolaAssert.equal((await mono.post(`/trips/${trip.id}/rating`).set(auth(r.token)).send({ stars: 4, comment: "fine" })).status, 200);
+
+  const path = `/drivers/${d.id}/ratings`;
+  const anonymous = await mono.get(path);
+  const other = await mono.get(path).set(auth(stranger.token));
+  const own = await mono.get(path).set(auth(d.token));
+  for (const [who, res] of [["anonymous", anonymous], ["another rider", other]]) {
+    bolaAssert.equal(res.status, 200, `${who}: the reputation stays public`);
+    bolaAssert.equal(res.body.length, 1);
+    bolaAssert.equal(res.body[0].stars, 4);
+    for (const field of ["trip_id", "rider_id", "driver_id", "created_at"]) {
+      bolaAssert.equal(field in res.body[0], false, `${who} must not see ${field}`);
+    }
+  }
+  bolaAssert.equal(own.body[0].trip_id, trip.id, "the driver still sees his own trips");
+});
