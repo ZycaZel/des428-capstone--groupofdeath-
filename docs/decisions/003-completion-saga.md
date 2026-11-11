@@ -1,6 +1,6 @@
 # 003 - Area C: keep data correct (completion saga + event outbox)
 
-Status:
+Status: **done** (saga with recovery sweep; transactional outbox -> RabbitMQ -> deduplicating consumer).
 
 | Step | What | Branch | State |
 |---|---|---|---|
@@ -82,6 +82,20 @@ started --settle ok--> settled --trip marked completed (same tx)--> completed   
 - Monolith down: `503` as before, **but the completion is not lost** - the sweep finishes it.
 - Repeating "complete" on a completed trip: `200` with the same answer (was `409`). Safe mobile retry.
 - Trip cancelled meanwhile: `409`, and the rider is refunded (the refund is now retried until it succeeds).
+
+### 2.5 Orchestration, not choreography
+
+**What the code does.** The saga is *orchestrated*: one place, `advanceSaga` in the Trips service,
+drives every step. It calls the monolith to settle, marks the trip completed in its own database (in
+the same transaction as the saga row), and calls the monolith to refund when it lost a race. The
+saga's state lives in one row of `completion_sagas`; the recovery sweep resumes from that row. The
+events in Part 2 (RabbitMQ) only carry notifications: no step of the saga waits for an event.
+
+**Why (the Area C owner's reasoning):**
+- Why orchestration here:
+- The choreography alternative, stated fairly:
+- Evidence from our runs that would read differently under choreography:
+- What we pay for it:
 
 ## 3. Step 1 files (all in `services/trips/src/`)
 
@@ -288,19 +302,3 @@ waits for it, so tests started too early can also fail to get a token.
    need a lock on the relay (e.g. `SELECT ... FOR UPDATE SKIP LOCKED`).
 10. **The outage scripts are PowerShell.** Teammates on macOS/Linux: `pwsh` (`brew install powershell`)
     or port to bash for the week-14 `scripts/beat*.sh`.
-
-## 12. Four-part defence (write this yourself, in your own words)
-
-Course rule: written by the Area C owner. One per seam/decision; prompts only.
-
-**Saga**
-- **Claim:**
-- **Alternative we rejected (stated fairly):** (e.g. 2PC across both databases; or the in-memory version + driver retries)
-- **Evidence from our own runs that would read differently under that alternative:** (section 4)
-- **Tradeoff we accept:** (e.g. ~10-15 s where the rider is charged and the trip still shows `enroute`)
-
-**Outbox + broker**
-- **Claim:**
-- **Alternative we rejected (stated fairly):** (e.g. keep HTTP `emit()` with retries; or publish to RabbitMQ directly after commit, without an outbox)
-- **Evidence from our own runs that would read differently under that alternative:** (section 8.2, scenarios A and B)
-- **Tradeoff we accept:** (e.g. at-least-once + a dedup table; a notification can arrive seconds late; one more moving part to run)
