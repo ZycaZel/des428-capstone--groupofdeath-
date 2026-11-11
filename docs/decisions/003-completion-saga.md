@@ -92,10 +92,16 @@ saga's state lives in one row of `completion_sagas`; the recovery sweep resumes 
 events in Part 2 (RabbitMQ) only carry notifications: no step of the saga waits for an event.
 
 **Why (the Area C owner's reasoning):**
-- Why orchestration here:
-- The choreography alternative, stated fairly:
-- Evidence from our runs that would read differently under choreography:
-- What we pay for it:
+- Why orchestration here: centralised control and easier recovery. The saga's state lives in one row of
+  `completion_sagas`, so the recovery sweep reads that row and resumes from the exact step.
+- The choreography alternative, stated fairly: looser coupling and easier extension. Each service reacts
+  to events on its own, so a new step could be added without changing Trips.
+- Evidence from our runs that would read differently under choreography: our outage run
+  (`docs/evidence/area-c-saga-recovery.txt`) shows the saga completing 13 s after the monolith came back,
+  with a single payment. Under choreography that result would rest on event handling (every event
+  delivered and handled once) instead of one saga row the sweep can read.
+- What we pay for it: an extra table (`completion_sagas`), a sweep timer, and tighter API coupling:
+  Trips must know the monolith's settle and refund calls.
 
 ## 3. Step 1 files (all in `services/trips/src/`)
 
