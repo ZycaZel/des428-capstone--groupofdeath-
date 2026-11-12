@@ -9,6 +9,18 @@
 // No other field of the response is asserted, so this contract can never silently drift from
 // what the monolith truly depends on.
 //
+// The scenario is "a trip in status requested exists" - driver_id null, status "requested" - not
+// a completed trip with a driver, because that's what a trip actually looks like the moment it's
+// created (services/trips/src/db.js's schema: driver_id is nullable, status defaults to
+// 'requested'), and the monolith's own code already handles that null safely (payments/service.js
+// and ratings/service.js both only ever compare driver_id with ===/!==, never call a method on
+// it - confirmed by reading every access site, not assumed). "7001" below is only ever a
+// PLACEHOLDER example for this mock: Trips never seeds an actual trip 7001 row (its own
+// migrateAndSeed() only resets the id SEQUENCE so the next real trip created becomes 7001 - see
+// services/trips/src/db.js's primeTripIds()). Stage B's provider verification substitutes the
+// real id of a trip it creates through Trips' own API for this placeholder (fromProviderState
+// below); this mock, which never talks to the real Trips, keeps using the placeholder as-is.
+//
 // findTrip() mints a real Keycloak service token before every call (clients/serviceToken.js).
 // A consumer test has no Keycloak to call, and shouldn't need one - Pact matches the
 // Authorization header by PATTERN below, never by its actual value, so the token's real value is
@@ -53,11 +65,15 @@ const provider = new PactV3({
 
 test("monolith -> Trips: GET /internal/trips/:id returns the fields the monolith reads", async () => {
   provider
-    .given("trip 7001 exists, completed, with a driver assigned")
-    .uponReceiving("a request for trip 7001")
+    .given("a trip in status requested exists")
+    .uponReceiving("a request for a requested trip")
     .withRequest({
       method: "GET",
-      path: "/internal/trips/7001",
+      // The id itself is provider-state-dependent (see the file header): "7001" here is only the
+      // placeholder example this mock uses; Stage B substitutes the real id of a trip it actually
+      // creates. "${id}" is Pact's documented expression form - it looks up "id" in whatever
+      // object the matching state handler (verify.js) returns.
+      path: MatchersV3.fromProviderState("${id}", "/internal/trips/7001"),
       headers: {
         Authorization: MatchersV3.regex(/^Bearer .+$/, `Bearer ${FAKE_TOKEN}`),
       },
@@ -67,8 +83,8 @@ test("monolith -> Trips: GET /internal/trips/:id returns the fields the monolith
       headers: { "Content-Type": "application/json; charset=utf-8" },
       body: {
         rider_id: MatchersV3.integer(1),
-        driver_id: MatchersV3.integer(2),
-        status: MatchersV3.string("completed"),
+        driver_id: MatchersV3.nullValue(),
+        status: MatchersV3.like("requested"),
       },
     });
 
@@ -80,10 +96,12 @@ test("monolith -> Trips: GET /internal/trips/:id returns the fields the monolith
     delete require.cache[require.resolve("../src/clients/trips")];
 
     const tripsClient = require("../src/clients/trips");
+    // 7001 here is this mock's own placeholder id (see withRequest above) - the mock was told to
+    // expect exactly that path, so the real client must still be called with it to match.
     const trip = await tripsClient.findTrip(7001, "pact-test-request-id");
 
     assert.equal(trip.rider_id, 1);
-    assert.equal(trip.driver_id, 2);
-    assert.equal(trip.status, "completed");
+    assert.equal(trip.driver_id, null);
+    assert.equal(trip.status, "requested");
   });
 });

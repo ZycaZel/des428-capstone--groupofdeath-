@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node src/server.js",
     "test": "node --test",
-    "test:pact": "node --test pact/trips-consumer.pact.js"
+    "test:pact": "rm -f pacts/*.json && node --test pact/trips-consumer.pact.js"
   },
   "dependencies": {
     "@opentelemetry/api": "1.9.0",
