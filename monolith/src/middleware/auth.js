@@ -21,7 +21,7 @@ const ROLES = new Set(["rider", "driver", "admin"]);
 const REFRESH_COOKIE = `${config.cookieName}_refresh`;
 
 function cookieOptions(maxAgeSeconds) {
-  const base = { httpOnly: true, sameSite: "lax", secure: config.nodeEnv === "production", path: "/" };
+  const base = { httpOnly: true, sameSite: "lax", secure: config.cookieSecure, path: "/" };
   return maxAgeSeconds ? { ...base, maxAge: maxAgeSeconds * 1000 } : base;
 }
 

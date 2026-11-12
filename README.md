@@ -78,6 +78,8 @@ gateway or the Docker network. Details and reasons: [ADR 004](docs/decisions/004
 A bad, expired or wrong-audience token gets 401; a user's token on `/internal`, or a service that is not
 on the allow-list, gets 403. Tokens and passwords are redacted from the logs. Every route that takes an object id refuses users who do not own the object
 (`scripts/bola-scan.sh`); the public ratings show the reputation, not the trips or people behind it.
+Session cookies are `HttpOnly` and `SameSite=Lax`; `COOKIE_SECURE` is `false` in docker-compose
+(plain http) - set it to `true` behind TLS.
 
 Changing the realm: make the change in the Keycloak console, then run `./scripts/keycloak-export.sh`.
 It writes `keycloak/bangkok-ride-realm.json` without signing keys, with `${...}` placeholders instead of

@@ -100,9 +100,17 @@ Every service checks the token itself, with Keycloak's public keys (JWKS, cached
 - **Why not simply close the endpoint:** riders and drivers use the reputation to decide; the feature
   is fine, the identifiers behind it were the flaw.
 
+## The browser-journey test (fixed)
+
+The whole-system test "the browser journey still works" had failed since before Area B: in production
+mode the session cookies are `Secure`, which clients send back only over HTTPS, and this stack serves
+plain http. One setting now decides it for every cookie: `COOKIE_SECURE` (default: Secure in
+production; docker-compose sets `false` because it serves http; set `true` behind TLS). Session
+cookies stay `HttpOnly` and `SameSite=Lax`. e2e before 4/1, after 5/0
+(`docs/evidence/area-b-cookie-before.txt`, `area-b-cookie-after.txt`).
+
 ## Open
 
-- Browser journey e2e fails on the `Secure` cookie over http (pre-existing; HTTPS is not in scope).
 - Keycloak runs in dev mode (H2). If Keycloak is down, sign-in and registration fail with 503; tokens
   already issued keep working until they expire because the keys are cached. Not measured yet.
 - The password lives in two places (monolith SQLite and Keycloak). Moving sign-in fully to Keycloak

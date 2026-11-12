@@ -31,6 +31,9 @@ const config = Object.freeze({
   // httpOnly cookie the EJS UI stores its JWT in. The JSON API is unaffected — it still uses
   // Authorization: Bearer. authenticate() reads Bearer first, this cookie second.
   cookieName: process.env.COOKIE_NAME || "ride_token",
+  // Area B: Secure cookies are only sent back over HTTPS. Default: Secure in production (behind TLS).
+  // docker-compose serves plain http, so it sets COOKIE_SECURE=false; set it to true behind TLS.
+  cookieSecure: process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === "true" : NODE_ENV === "production",
   // Pricing is no longer a module in this process: it is its own service (services/pricing),
   // reached over HTTP. These say where it is and how long we wait for it.
   pricingUrl: process.env.PRICING_URL || "http://localhost:3003",
