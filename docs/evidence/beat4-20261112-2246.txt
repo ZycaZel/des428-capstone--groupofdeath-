@@ -1,0 +1,33 @@
+Beat 4 - find the trace   2026-11-12 22:46:36   commit 60e3990
+== preflight
+  gateway reachable (200)
+  Jaeger reachable (200)
+
+== firing one request: POST /web/trips (Bearer auth, no cookie)
+PASS trip request accepted                                   expect 303     got 303
+  X-Request-Id: 42f4966431efb545cb5d328d7fb5a143
+
+== correlating the log line (requestId -> trace_id)
+PASS log line found with a trace_id                          expect PASS    got PASS
+  trace_id: 46d26baa85155988e4a1d84ec5350949
+  Jaeger UI: http://localhost:16686/trace/46d26baa85155988e4a1d84ec5350949
+
+== polling Jaeger until the trace is COMPLETE: {monolith trips pricing} all present (up to 20 attempts, 3s apart)
+  attempt 1/20: not indexed in Jaeger yet
+  attempt 2/20: trace exists but incomplete (have ['pricing', 'trips'], still waiting on: monolith)
+  complete on attempt 3/20: ['monolith', 'pricing', 'trips']
+PASS trace is COMPLETE (all 3 services) within 20x3s         expect true    got true
+
+== verifying against Jaeger's own service registry (/api/services), not a hardcoded guess
+  Jaeger currently reports: ['jaeger-all-in-one', 'monolith', 'pricing', 'trips']
+  this trace spans:        ['monolith', 'pricing', 'trips']
+PASS Jaeger's registry knows about 'monolith'                expect ^[1-9]  got 1
+PASS this trace includes 'monolith'                          expect ^[1-9]  got 1
+PASS Jaeger's registry knows about 'trips'                   expect ^[1-9]  got 1
+PASS this trace includes 'trips'                             expect ^[1-9]  got 1
+PASS Jaeger's registry knows about 'pricing'                 expect ^[1-9]  got 1
+PASS this trace includes 'pricing'                           expect ^[1-9]  got 1
+PASS root span operation                                     expect POST /web/trips got POST /web/trips
+PASS trace has multiple spans (not a lone root)              expect [2-9][0-9]* got 59
+
+RESULT  pass 11  fail 0
