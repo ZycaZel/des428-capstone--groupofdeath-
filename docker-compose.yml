@@ -117,6 +117,8 @@ services:
       TRIPS_CLIENT_SECRET: ${TRIPS_CLIENT_SECRET:?set TRIPS_CLIENT_SECRET in .env}
       # Area C: the outbox relay publishes integration events here.
       RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
+      # Area E: where telemetry.js sends spans (see services/trips/src/telemetry.js).
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://jaeger:4318/v1/traces
     expose:
       - "3001"
     depends_on:
@@ -126,6 +128,8 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      jaeger:
+        condition: service_started   # no declared healthcheck on the jaeger image; "started" is enough
     # healthcheck comes from services/trips/Dockerfile (GET /ready = database answers)
     mem_limit: 256m
     restart: unless-stopped
