@@ -163,11 +163,15 @@ services:
       KEYCLOAK_JWKS_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/certs
       KEYCLOAK_AUDIENCE: pricing-api
       ALLOWED_CALLERS: monolith,trips-service
+      # Area E: where telemetry.js sends spans (see services/pricing/src/telemetry.js).
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://jaeger:4318/v1/traces
     expose:
       - "3003"
     depends_on:
       pricing-db:
         condition: service_healthy
+      jaeger:
+        condition: service_started   # no declared healthcheck on the jaeger image; "started" is enough
     # healthcheck comes from services/pricing/Dockerfile (GET /ready = database answers)
     mem_limit: 192m
     restart: unless-stopped
