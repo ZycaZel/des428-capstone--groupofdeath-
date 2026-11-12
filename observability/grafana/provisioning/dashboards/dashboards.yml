@@ -1,0 +1,14 @@
+# Area E: provisions the dashboard below from a file in this same folder, not by clicking it
+# together in the UI, so a clean boot reproduces the same dashboard every time.
+apiVersion: 1
+
+providers:
+  - name: "Area E"
+    orgId: 1
+    folder: ""
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/provisioning/dashboards

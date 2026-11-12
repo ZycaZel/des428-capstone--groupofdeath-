@@ -77,6 +77,7 @@ services:
       - monolith-data:/app/data   # the SQLite file lives here and survives restarts
     expose:
       - "8080"                    # reachable inside the Docker network only
+      - "9464"                    # Area E: Prometheus scrapes /metrics here (never published)
     depends_on:
       pricing:
         condition: service_healthy   # vehicle catalog comes from Pricing
@@ -125,6 +126,7 @@ services:
       OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://jaeger:4318/v1/traces
     expose:
       - "3001"
+      - "9464"                    # Area E: Prometheus scrapes /metrics here (never published)
     depends_on:
       trips-db:
         condition: service_healthy
@@ -175,6 +177,7 @@ services:
       OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://jaeger:4318/v1/traces
     expose:
       - "3003"
+      - "9464"                    # Area E: Prometheus scrapes /metrics here (never published)
     depends_on:
       pricing-db:
         condition: service_healthy
