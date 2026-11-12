@@ -57,6 +57,7 @@ services:
     environment:
       # Variable names come from monolith/src/config.js (the one place it reads env vars).
       NODE_ENV: production
+      COOKIE_SECURE: "false"   # Area B: this stack serves plain http; set "true" behind TLS
       PORT: "8080"
       PRICING_URL: http://pricing:3003       # the extracted Pricing service (step 1)
       PRICING_TIMEOUT_MS: "2000"
