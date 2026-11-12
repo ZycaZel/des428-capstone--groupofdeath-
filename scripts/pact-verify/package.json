@@ -1,0 +1,9 @@
+{
+  "name": "pact-verify",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Area E Stage B: Pact provider verification tooling. Not part of any service - Pricing (a provider here) never had @pact-foundation/pact as a dependency, so this is a small standalone runtime for the verifier only.",
+  "dependencies": {
+    "@pact-foundation/pact": "12.1.0"
+  }
+}
