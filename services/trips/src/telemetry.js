@@ -25,6 +25,7 @@
 
 const { NodeSDK } = require("@opentelemetry/sdk-node");
 const { OTLPTraceExporter } = require("@opentelemetry/exporter-trace-otlp-http");
+const { PrometheusExporter } = require("@opentelemetry/exporter-prometheus");
 const { HttpInstrumentation } = require("@opentelemetry/instrumentation-http");
 const { ExpressInstrumentation } = require("@opentelemetry/instrumentation-express");
 const { PgInstrumentation } = require("@opentelemetry/instrumentation-pg");
@@ -33,12 +34,18 @@ const { Resource } = require("@opentelemetry/resources");
 
 const resource = new Resource({ "service.name": "trips" });
 
+// Area E step 5: Prometheus metrics - same wiring and same accepted-risk reasoning as
+// services/pricing/src/telemetry.js (see that file's comment, and ADR 006). :9464 is only
+// `expose`d to the Docker network, never published.
+const metricReader = new PrometheusExporter({ port: 9464, host: "0.0.0.0" });
+
 const sdk = new NodeSDK({
   resource,
   traceExporter: new OTLPTraceExporter({
     // jaeger:4318 is the OTLP/HTTP receiver added in Area E step 1 (docker-compose.yml).
     url: process.env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT || "http://jaeger:4318/v1/traces",
   }),
+  metricReader,
   instrumentations: [
     new HttpInstrumentation({
       // Docker's healthcheck hits /ready every 10s; skip it so Jaeger isn't flooded with

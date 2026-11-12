@@ -5,6 +5,9 @@ apiVersion: 1
 datasources:
   - name: Prometheus
     type: prometheus
+    # Area E step 5: a stable, explicit uid so the dashboard JSON can reference this datasource
+    # deterministically instead of by name string.
+    uid: prometheus-ds
     access: proxy
     url: http://prometheus:9090
     isDefault: true
