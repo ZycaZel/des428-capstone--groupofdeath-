@@ -60,8 +60,9 @@ docker compose run --rm monolith-test    # the monolith's own suite (prices trip
 |---|---|---|
 | `bash scripts/beat2-failure-recovery.sh` | the settlement call survives three injected failures (reply lost after the write, reply slower than the timeout, settlements down for 8 s): each trip completes and the driver is credited once | last line `RESULT  pass 16  fail 0` (about 40 s). Saved runs: `docs/evidence/beat2-*.txt` |
 | `bash scripts/beat3-auth-rejection.sh` | every service refuses bad tokens itself: no token, tampered signature, HS256 forgery, a real expired token, wrong audience, a user token on `/internal`, another rider's trip | last line `RESULT  pass 27  fail 0` (about 40 s: it waits for a real token to expire). Saved runs: `docs/evidence/beat3-*.txt` |
+| `bash scripts/beat4-find-the-trace.sh` | fires one request through the gateway, then finds that same request as one trace in Jaeger, spanning monolith -> Trips -> Pricing (both seams) | last line `RESULT  pass 11  fail 0`. Saved runs: `docs/evidence/beat4-*.txt` |
 
-TODO (week 14): `scripts/beat1-happy-path.sh`, `scripts/beat4-find-the-trace.sh`, each with expected output.
+TODO (week 14): `scripts/beat1-happy-path.sh`, with expected output.
 
 ## Security (Area B)
 
@@ -90,6 +91,64 @@ and full jitter, and an `Idempotency-Key`, so a retried payment is saved once. F
 monolith (`ENABLE_FAULT_SWITCHES`, demo only) inject a lost reply, a slow reply and an outage; beat 2
 shows each one survived. The bid-place vs bid-accept race is fixed with a row share-lock.
 Details: [ADR 005](docs/decisions/005-survive-failure.md).
+
+## Observability (Area E)
+
+Structured logs carry a `trace_id` alongside the existing `requestId`; one request through the
+monolith's web UI produces one Jaeger trace spanning both seams (monolith -> Trips -> Pricing); a
+Grafana dashboard shows request rate, error rate and p50/p95 latency per service; one Pact
+consumer-driven contract test covers each new boundary.
+
+| What | Where |
+|---|---|
+| Jaeger UI (traces) | http://localhost:16686 |
+| Prometheus UI (metrics) | http://localhost:9090 |
+| Grafana (dashboards) | http://localhost:3000 |
+
+All three start with the normal `docker compose up --build` - no separate command. Grafana needs a
+login: `admin` / `GRAFANA_ADMIN_PASSWORD` (from `.env`). The "Bangkok Ride - Golden Signals"
+dashboard is provisioned from a file, not clicked together, so a clean boot reproduces it every time.
+
+Finding a trace:
+
+```bash
+bash scripts/beat4-find-the-trace.sh
+# keep the evidence:
+bash scripts/beat4-find-the-trace.sh | tee docs/evidence/beat4-$(date +%Y%m%d-%H%M).txt
+```
+
+### Pact contract tests
+
+One consumer-driven contract per new boundary (monolith -> Trips, Trips -> Pricing), calling the
+REAL client code (`clients/trips.js`'s `findTrip`, `clients/pricing.js`'s `locate`) against Pact's
+mock server - not a hand-written fetch:
+
+```bash
+docker run --rm -v "$PWD":/app -w /app -e NODE_ENV=test node:20-slim npm run test:pact   # from monolith/
+docker run --rm -v "$PWD":/app -w /app -e NODE_ENV=test node:20-slim npm run test:pact   # from services/trips/
+```
+
+Each run writes its contract to `monolith/pacts/` / `services/trips/pacts/` (gitignored); the
+script deletes any previous contract file first, since Pact merges interactions into an existing
+file rather than replacing it.
+
+Provider verification replays both contracts against the REAL, running Trips and Pricing - not a
+mock - with a real Keycloak token:
+
+```bash
+bash scripts/pact-verify.sh
+```
+
+This brings up only `trips`, `trips-db`, `pricing`, `pricing-db` and `keycloak` (never the full
+stack, never gateway or monolith), and stops those five again automatically when it finishes.
+
+**Warning**: verifying the monolith -> Trips boundary creates one real trip every run, through
+Trips' own API. Run a clean boot (`docker compose down -v && up -d --build`) before running any
+baseline test suite afterward - two `pact-verify.sh` runs against the same long-lived `trips-db`
+left `trips-test` at `28/6` instead of its usual `34/0` (count-sensitive assertions, off by one);
+a clean boot restored it.
+
+Not yet added: a GitHub Actions workflow (`.github/workflows/ci.yml`) running these in CI.
 
 ## Layout
 
