@@ -112,7 +112,7 @@ cookies stay `HttpOnly` and `SameSite=Lax`. e2e before 4/1, after 5/0
 ## Open
 
 - Keycloak runs in dev mode (H2). If Keycloak is down, sign-in and registration fail with 503; tokens
-  already issued keep working until they expire because the keys are cached. Not measured yet.
+  already issued keep working until they expire because the keys are cached. Measured on 12 Nov 2026 (`docs/evidence/area-b-keycloak-down-20261112-1304.txt`): with Keycloak stopped, a token issued before still got 200 from Trips and the monolith, a new sign-in got 503, the public price list stayed 200, and sign-in worked again once Keycloak started. A recreated Keycloak has new signing keys, so earlier tokens stop working and users sign in again.
 - The password lives in two places (monolith SQLite and Keycloak). Moving sign-in fully to Keycloak
   would remove the copy in the monolith.
 - Reported to Area A: the monolith's SQLite is reseeded on restart, so ids can be reused while Trips
