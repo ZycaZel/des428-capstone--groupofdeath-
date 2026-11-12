@@ -71,6 +71,8 @@ services:
       ENABLE_FAULT_SWITCHES: "true"   # Area D demo: /internal/faults (hidden by nginx, needs a service token)
       # Area C: trip events (bid.accepted, trip.dispatched) arrive from here.
       RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
+      # Area E: where telemetry.js sends spans (see monolith/src/telemetry.js).
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://jaeger:4318/v1/traces
     volumes:
       - monolith-data:/app/data   # the SQLite file lives here and survives restarts
     expose:
@@ -82,6 +84,8 @@ services:
         condition: service_healthy   # trip pages are served from Trips
       rabbitmq:
         condition: service_healthy   # Area C: the trip-events consumer connects at boot
+      jaeger:
+        condition: service_started   # no declared healthcheck on the jaeger image; "started" is enough
     mem_limit: 256m
     restart: unless-stopped
     # healthcheck comes from the monolith's Dockerfile (GET /health)
