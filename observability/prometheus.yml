@@ -1,0 +1,24 @@
+# Area E: Prometheus scrape config.
+#
+# Each service (monolith, trips, pricing) will expose Prometheus-format metrics on :9464
+# once instrumented with OpenTelemetry's Prometheus exporter (later Area E steps). Until then
+# these targets show as "down" in Prometheus - harmless, and expected at this step.
+#
+# job_name is deliberately just the service name: a Grafana panel can select
+# {job=~"monolith|trips|pricing"} to put all three services on one graph.
+global:
+  scrape_interval: 5s
+  scrape_timeout: 4s
+
+scrape_configs:
+  - job_name: monolith
+    static_configs:
+      - targets: ["monolith:9464"]
+
+  - job_name: trips
+    static_configs:
+      - targets: ["trips:9464"]
+
+  - job_name: pricing
+    static_configs:
+      - targets: ["pricing:9464"]

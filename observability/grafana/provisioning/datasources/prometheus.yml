@@ -1,0 +1,11 @@
+# Area E: provisions the Prometheus datasource from a file, not by clicking it together in the UI,
+# so a clean boot reproduces the same Grafana setup every time.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
