@@ -17,6 +17,7 @@
 const express = require("express");
 const { randomUUID } = require("node:crypto");
 const { z } = require("zod");
+const { trace } = require("@opentelemetry/api");
 const config = require("./config");
 const db = require("./db");
 const service = require("./service");
@@ -100,10 +101,12 @@ function buildApp() {
     const t0 = process.hrtime.bigint();
     res.on("finish", () => {
       if (config.nodeEnv === "test") return;
+      const span = trace.getActiveSpan();
       console.log(JSON.stringify({
         level: res.statusCode >= 500 ? "error" : "info",
         service: "trips",
         requestId: req.id,
+        trace_id: span ? span.spanContext().traceId : undefined,
         method: req.method,
         path: req.path,
         status: res.statusCode,
