@@ -148,7 +148,32 @@ baseline test suite afterward - two `pact-verify.sh` runs against the same long-
 left `trips-test` at `28/6` instead of its usual `34/0` (count-sensitive assertions, off by one);
 a clean boot restored it.
 
-Not yet added: a GitHub Actions workflow (`.github/workflows/ci.yml`) running these in CI.
+### CI
+
+`.github/workflows/ci.yml` runs two jobs: `pact-consumer` (matrix over `monolith` and
+`services/trips` - the mocked consumer tests above, no Docker, no secrets) and `pact-verify`
+(regenerates both contracts, then runs `scripts/pact-verify.sh` above).
+
+Run locally with [`act`](https://github.com/nektos/act) - confirmed on this Mac's native arm64
+(Apple Silicon); `--container-architecture linux/amd64` failed at the Set up Node step when we
+tried it on this Mac (observed; no log kept), so don't pass it here:
+
+```bash
+act --secret-file .env --bind
+```
+
+`--bind` is required: `pact-verify.sh`'s `docker run -v "$PWD/scripts/pact-verify":/app` is a
+sibling-container call to the host Docker daemon, and without `--bind` that `$PWD` has no
+counterpart on the host.
+
+`pact-verify` needs GitHub Secrets `MONOLITH_CLIENT_SECRET` and `TRIPS_CLIENT_SECRET` set on the
+repo to pass on a GitHub-hosted runner; not required for a local `act --bind` run if `.env`
+already exists (the workflow only writes one if none exists, never overwriting an existing one).
+
+Evidence from a local `act` run: `docs/evidence/act-pact-verify-20261113-1321.log`. The
+`Bearer test-service-token` lines in it are the consumer tests' hardcoded fake token
+(`FAKE_TOKEN` in `monolith/pact/trips-consumer.pact.js` / `services/trips/pact/pricing-consumer.pact.js`),
+not a real credential.
 
 ## Layout
 
