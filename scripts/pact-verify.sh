@@ -134,6 +134,7 @@ verify_boundary() {   # label provider_name contract_relpath token [extra_docker
     -w /app \
     -e PACT_SERVICE_TOKEN="$token" \
     -e LOG_LEVEL=WARN \
+    -e PACT_DO_NOT_TRACK="true" \
     "$@" \
     node:20-slim sh -c "npm install --silent && node verify.js $providerName /pact/contract.json"
   if [ $? -eq 0 ]; then
