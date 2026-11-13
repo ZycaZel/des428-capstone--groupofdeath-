@@ -7,7 +7,7 @@
 // for the first to commit, then re-checks its WHERE clause against the new row, so exactly one
 // racer matches (rowCount 1) and the other gets rowCount 0 -> 409. No read-then-write gap.
 "use strict";
-
+const { randomUUID } = require("node:crypto");
 const TRIP_COLS = `id, rider_id, driver_id, pickup_addr, pickup_lat, pickup_lng, dropoff_addr,
   dropoff_lat, dropoff_lng, zone_id, vehicle_type_id, ride_type, status, distance_km, fare_cents,
   max_fare_cents, scheduled_at, cancelled_by, cancel_reason_code, cancelled_at, requested_at,
@@ -308,6 +308,32 @@ async function listStuckSagas(q, olderThanIso, maxAttempts, limit = 50) {
     [olderThanIso, maxAttempts, limit]
   )).rows;
 }
+// ---- outbox (Area C step 2) -----------------------------------------------------------------
+
+// MUST be called with the transaction client of the state change it describes.
+async function insertOutbox(q, tripId, type, payload) {
+  await q.query(
+    `INSERT INTO outbox (event_id, type, trip_id, payload_json, created_at)
+     VALUES ($1, $2, $3, $4, $5)`,
+    [randomUUID(), type, tripId, JSON.stringify(payload), new Date().toISOString()]
+  );
+}
+
+async function listUnpublished(q, limit = 50) {
+  return (await q.query(
+    `SELECT id, event_id, type, trip_id, payload_json, created_at FROM outbox
+     WHERE published_at IS NULL ORDER BY id ASC LIMIT $1`,
+    [limit]
+  )).rows;
+}
+
+async function markPublished(q, id, at) {
+  await q.query("UPDATE outbox SET published_at = $1 WHERE id = $2 AND published_at IS NULL", [at, id]);
+}
+
+async function recordPublishError(q, id, message) {
+  await q.query("UPDATE outbox SET attempts = attempts + 1, last_error = $1 WHERE id = $2", [message, id]);
+}
 
 module.exports = {
   findTripForBidLocked,
@@ -317,4 +343,5 @@ module.exports = {
   findCancellationReason, listCancellationReasons, insertBid, findBidById, listBidsForTrip, listBidsForDriver,
   countBidsForDriver, acceptBidAtomic, listOtherPendingDrivers, rejectOtherBids, withdrawBidAtomic,
   findIdempotencyKey, saveIdempotencyKey,insertSaga, findSaga, moveSaga, recordSagaError, listStuckSagas,
+  insertOutbox, listUnpublished, markPublished, recordPublishError,
 };

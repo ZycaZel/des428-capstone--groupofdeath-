@@ -99,7 +99,22 @@ const SCHEMA = [
      created_at      TEXT NOT NULL,
      updated_at      TEXT NOT NULL
    )`,
-  "CREATE INDEX IF NOT EXISTS idx_completion_sagas_state ON completion_sagas(state)",
+    "CREATE INDEX IF NOT EXISTS idx_completion_sagas_state ON completion_sagas(state)",
+  // Area C step 2: the transactional outbox. Integration events for OTHER services are written
+  // here in the same transaction as the state change; src/relay.js publishes them to RabbitMQ.
+  // (trip_events stays this service's own lifecycle log.)
+  `CREATE TABLE IF NOT EXISTS outbox (
+     id           SERIAL PRIMARY KEY,
+     event_id     TEXT NOT NULL UNIQUE,
+     type         TEXT NOT NULL,
+     trip_id      INTEGER NOT NULL REFERENCES trips(id),
+     payload_json TEXT NOT NULL,
+     created_at   TEXT NOT NULL,
+     published_at TEXT,
+     attempts     INTEGER NOT NULL DEFAULT 0,
+     last_error   TEXT
+   )`,
+  "CREATE INDEX IF NOT EXISTS idx_outbox_unpublished ON outbox(id) WHERE published_at IS NULL",
 ];
 
 // Same rows as the monolith's seed (src/db/seed.js CANCELLATION_REASONS), fixed ids.
@@ -160,6 +175,7 @@ async function resetForTests() {
   await pool.query("DELETE FROM trip_events");
   await pool.query("DELETE FROM bids");
   await pool.query("DELETE FROM completion_sagas");
+  await pool.query("DELETE FROM outbox");
   await pool.query("DELETE FROM trips");
 }
 

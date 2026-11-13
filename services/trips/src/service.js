@@ -7,13 +7,12 @@
 // What changed in the move, and why:
 //  * Calls to other services (Pricing, the monolith) happen OUTSIDE the database transaction,
 //    so a slow network call never holds row locks.
-//  * Money still lives in the monolith. Completing a trip asks the monolith to "settle" it
-//    (charge rider + credit driver + notification event, one monolith transaction, keyed by trip
-//    id so a repeat charges once) and THEN marks the trip completed here. If marking it completed
-//    loses a race to a cancellation, we refund (a compensating action).
-//  * Notification events go to the monolith's outbox over HTTP after our commit, best effort.
-//  These cross-service steps are a simple first version: Area C turns them into a proper saga
-//  with an outbox + RabbitMQ, and Area D adds retries.
+//  * Money still lives in the monolith. Completing a trip runs a saga (Area C step 1): settle in
+//    the monolith, then mark the trip completed here; the saga's state is stored, so a crash or an
+//    outage half-way is finished later by the recovery sweep, and a lost race is refunded.
+//  * Events other services must act on (bid.accepted, trip.dispatched) are written to the `outbox`
+//    table IN THE SAME TRANSACTION as the state change (Area C step 2); src/relay.js publishes them
+//    to RabbitMQ. A down monolith or broker delays a notification; it can no longer lose it.
 "use strict";
 
 const db = require("./db");
@@ -71,15 +70,6 @@ function assertParticipant(trip, auth) {
   const isDriver = auth.role === "driver" && trip.driver_id === auth.sub;
   if (!isRider && !isDriver && auth.role !== "admin") {
     throw new ForbiddenError("you are not a participant on this trip");
-  }
-}
-
-// Best effort: a lost notification must not undo a committed trip change. (Area C: outbox.)
-async function emit(type, tripId, payload, requestId) {
-  try {
-    await monolith.emitEvent(type, tripId, payload, requestId);
-  } catch (err) {
-    console.error(JSON.stringify({ level: "error", service: "trips", msg: "event not delivered", type, tripId, requestId, err: err.message }));
   }
 }
 
@@ -352,10 +342,14 @@ function driverCancelTrip(tripId, driverId, reasonCode, requestId) {
 
 // ---- scheduled rides --------------------------------------------------------------------------
 
+// Flips one scheduled trip to requested. The trip.dispatched notification goes into the outbox in
+// the SAME transaction (Area C step 2), so it is sent if and only if the dispatch committed.
+// Used by both the rider's manual dispatch and the scheduler sweep.
 async function dispatchOne(c, trip, via) {
   const changes = await repo.dispatchScheduledAtomic(c, trip.id);
   if (changes === 0) return false;
   await repo.insertEvent(c, trip.id, "trip.requested", { trip_id: trip.id, dispatched: true, ...(via ? { via } : {}) });
+  await repo.insertOutbox(c, trip.id, "trip.dispatched", { rider_id: trip.rider_id, trip_id: trip.id });
   return true;
 }
 
@@ -365,12 +359,10 @@ async function dispatchTrip(tripId, riderId, requestId) {
   if (trip.rider_id !== riderId) throw new ForbiddenError("you are not the rider on this trip");
   if (trip.status !== "scheduled") throw new ConflictError(`trip ${tripId} is not scheduled (status "${trip.status}")`);
 
-  const updated = await db.withTransaction(async (c) => {
+  return db.withTransaction(async (c) => {
     if (!(await dispatchOne(c, trip))) throw new ConflictError(`trip ${tripId} is no longer scheduled`);
     return toPublicTrip(await repo.findById(c, tripId));
   });
-  await emit("trip.dispatched", tripId, { rider_id: trip.rider_id, trip_id: tripId }, requestId);
-  return updated;
 }
 
 // The sweeper (moved from the monolith's relay): flips due scheduled trips to requested.
@@ -379,10 +371,7 @@ async function dispatchDueScheduledTrips(now = nowIso()) {
   let dispatched = 0;
   for (const trip of due) {
     const done = await db.withTransaction((c) => dispatchOne(c, trip, "scheduler"));
-    if (done) {
-      dispatched += 1;
-      await emit("trip.dispatched", trip.id, { rider_id: trip.rider_id, trip_id: trip.id });
-    }
+    if (done) dispatched += 1;
   }
   return dispatched;
 }
@@ -479,7 +468,7 @@ async function acceptBid(tripId, bidId, riderId, requestId) {
   const bid = await repo.findBidById(db.pool, bidId);
   if (!bid || bid.trip_id !== tripId) throw new NotFoundError(`bid ${bidId} not found on this trip`);
 
-  const { tripRow, losers } = await db.withTransaction(async (c) => {
+  const tripRow = await db.withTransaction(async (c) => {
     // Two single-winner claims: the trip (one accepted bid per trip) and the bid (accept vs withdraw).
     if ((await repo.matchFromBidding(c, tripId, bid.driver_id, bid.amount_cents, nowIso())) === 0) {
       throw new ConflictError(`trip ${tripId} is no longer open (another bid was accepted)`);
@@ -490,16 +479,16 @@ async function acceptBid(tripId, bidId, riderId, requestId) {
     const loserIds = await repo.listOtherPendingDrivers(c, tripId, bidId);
     await repo.rejectOtherBids(c, tripId, bidId);
     await repo.insertEvent(c, tripId, "trip.matched", { trip_id: tripId, driver_id: bid.driver_id, via: "bid", bid_id: bidId });
-    return { tripRow: await repo.findById(c, tripId), losers: loserIds };
+    // Area C step 2: the winner/loser notifications, in the same transaction as the match.
+    await repo.insertOutbox(c, tripId, "bid.accepted", {
+      winning_bid_id: bidId,
+      winner_driver_id: bid.driver_id,
+      loser_driver_ids: loserIds,
+      rider_id: riderId,
+      amount_cents: bid.amount_cents,
+    });
+    return repo.findById(c, tripId);
   });
-
-  await emit("bid.accepted", tripId, {
-    winning_bid_id: bidId,
-    winner_driver_id: bid.driver_id,
-    loser_driver_ids: losers,
-    rider_id: riderId,
-    amount_cents: bid.amount_cents,
-  }, requestId);
 
   return {
     trip: { id: tripRow.id, status: tripRow.status, driver_id: tripRow.driver_id, fare_cents: tripRow.fare_cents },
