@@ -1,0 +1,296 @@
+ Image des428-capstone--groupofdeath--monolith Building 
+ Image des428-capstone--groupofdeath--trips Building 
+ Image des428-capstone--groupofdeath--pricing Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.79kB done
+#1 DONE 0.0s
+
+#2 [pricing internal] load build definition from Dockerfile
+#2 transferring dockerfile: 738B done
+#2 DONE 0.0s
+
+#3 [monolith internal] load build definition from Dockerfile
+#3 transferring dockerfile: 2.44kB done
+#3 DONE 0.0s
+
+#4 [trips internal] load build definition from Dockerfile
+#4 transferring dockerfile: 730B done
+#4 DONE 0.1s
+
+#5 [pricing internal] load metadata for docker.io/library/node:20-slim
+#5 DONE 0.0s
+
+#6 [pricing internal] load .dockerignore
+#6 transferring context: 53B done
+#6 DONE 0.0s
+
+#7 [trips internal] load .dockerignore
+#7 transferring context: 53B done
+#7 DONE 0.0s
+
+#8 [pricing internal] load build context
+#8 transferring context: 212B done
+#8 DONE 0.0s
+
+#9 [trips internal] load build context
+#9 transferring context: 558B done
+#9 DONE 0.0s
+
+#10 [trips runtime 1/5] FROM docker.io/library/node:20-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0
+#10 resolve docker.io/library/node:20-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0 0.0s done
+#10 DONE 0.1s
+
+#11 [trips runtime 4/5] RUN npm install --omit=dev
+#11 CACHED
+
+#12 [trips runtime 3/5] COPY package.json ./
+#12 CACHED
+
+#13 [trips runtime 5/5] COPY src ./src
+#13 CACHED
+
+#14 [trips runtime 2/5] WORKDIR /app
+#14 CACHED
+
+#15 [pricing runtime 3/5] COPY package.json ./
+#15 CACHED
+
+#16 [pricing runtime 4/5] RUN npm install --omit=dev
+#16 CACHED
+
+#17 [pricing runtime 5/5] COPY src ./src
+#17 CACHED
+
+#18 [pricing] exporting to image
+#18 exporting layers done
+#18 exporting manifest sha256:a49f941bd0c4737349d61bacb06ce350efaed9458f5c2b1b449868f9f4f2b11c done
+#18 exporting config sha256:37dfce978cecf80f66460568bdd8b24db4d4ea4d753e17dffd9e051fa1ec28ce done
+#18 exporting attestation manifest sha256:f7c0b08c9a51880ee9f165fabfab3c82ca3773121b4bc24551a5dc6a81f73ffa
+#18 exporting attestation manifest sha256:f7c0b08c9a51880ee9f165fabfab3c82ca3773121b4bc24551a5dc6a81f73ffa 0.0s done
+#18 exporting manifest list sha256:8767bf68e15a9c8d7719ac49efc67af271178620539ac5f304eaea5fdd6ddcdb 0.0s done
+#18 naming to docker.io/library/des428-capstone--groupofdeath--pricing:latest done
+#18 unpacking to docker.io/library/des428-capstone--groupofdeath--pricing:latest 0.0s done
+#18 DONE 0.1s
+
+#19 [trips] exporting to image
+#19 exporting layers done
+#19 exporting manifest sha256:d50ca5c6cf2526f0111b44b4bdd7f7e5266c3b765e72277ec868f6533125eb62 done
+#19 exporting config sha256:8cec095f4acdac4e6ee1d5737eb33970f888580d14bab635a2345bdac0b80430 done
+#19 exporting attestation manifest sha256:9ecc4f1f22f90174715b7be2775fe624141c4674bf547dcd9c2dba26c9d89713 0.0s done
+#19 exporting manifest list sha256:67a02e7a74cf275fe017df2e4da4f001d9b9bd52b28bdfd5a21b08cabd8ecfb0 0.0s done
+#19 naming to docker.io/library/des428-capstone--groupofdeath--trips:latest done
+#19 unpacking to docker.io/library/des428-capstone--groupofdeath--trips:latest 0.0s done
+#19 DONE 0.2s
+
+#20 [monolith] resolve image config for docker-image://docker.io/docker/dockerfile:1
+#20 ...
+
+#21 [trips] resolving provenance for metadata file
+#21 DONE 0.0s
+
+#22 [pricing] resolving provenance for metadata file
+#22 DONE 0.0s
+
+#20 [monolith] resolve image config for docker-image://docker.io/docker/dockerfile:1
+#20 DONE 1.0s
+
+#23 [monolith] docker-image://docker.io/docker/dockerfile:1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e
+#23 resolve docker.io/docker/dockerfile:1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e 0.0s done
+#23 CACHED
+
+#5 [monolith internal] load metadata for docker.io/library/node:20-slim
+#5 DONE 0.9s
+
+#24 [monolith internal] load .dockerignore
+#24 transferring context: 175B done
+#24 DONE 0.0s
+
+#10 [monolith prod-deps 1/5] FROM docker.io/library/node:20-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0
+#10 resolve docker.io/library/node:20-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0 0.0s done
+#10 DONE 0.1s
+
+#25 [monolith internal] load build context
+#25 transferring context: 4.32kB 0.0s done
+#25 DONE 0.0s
+
+#26 [monolith prod-deps 5/5] RUN npm install --omit=dev
+#26 CACHED
+
+#27 [monolith runtime 8/9] COPY public ./public
+#27 CACHED
+
+#28 [monolith runtime 6/9] COPY src ./src
+#28 CACHED
+
+#29 [monolith runtime 3/9] WORKDIR /app
+#29 CACHED
+
+#30 [monolith prod-deps 4/5] COPY package.json package-lock.json* ./
+#30 CACHED
+
+#31 [monolith prod-deps 3/5] WORKDIR /app
+#31 CACHED
+
+#32 [monolith runtime 5/9] COPY package.json ./
+#32 CACHED
+
+#33 [monolith runtime 4/9] COPY --from=prod-deps /app/node_modules ./node_modules
+#33 CACHED
+
+#34 [monolith runtime 7/9] COPY views ./views
+#34 CACHED
+
+#35 [monolith runtime 2/9] RUN groupadd --system --gid 1001 bangkokride   && useradd --system --uid 1001 --gid bangkokride bangkokride
+#35 CACHED
+
+#36 [monolith prod-deps 2/5] RUN apt-get update   && apt-get install -y --no-install-recommends python3 make g++   && rm -rf /var/lib/apt/lists/*
+#36 CACHED
+
+#37 [monolith runtime 9/9] RUN mkdir -p /app/data && chown -R bangkokride:bangkokride /app
+#37 CACHED
+
+#38 [monolith] exporting to image
+#38 exporting layers done
+#38 exporting manifest sha256:5e023067395bf15c237c50b0d0648e215546e5364f7ee7d88e82caeb4f30183b done
+#38 exporting config sha256:61ca23f085464d724eeb497cf50c2201cc3577fe59e33e93325789a064e327cd done
+#38 exporting attestation manifest sha256:90ddf569f55653a5b9b26e04ce4743b1b0a941365ef0dd438bc7d59ab4742031 0.0s done
+#38 exporting manifest list sha256:a720912f87788c85d60b8be8347c5e3f4811df78eab39b04ed78c90c1d3b87dd 0.0s done
+#38 naming to docker.io/library/des428-capstone--groupofdeath--monolith:latest done
+#38 unpacking to docker.io/library/des428-capstone--groupofdeath--monolith:latest done
+#38 DONE 0.1s
+
+#39 [monolith] resolving provenance for metadata file
+#39 DONE 0.0s
+ Image des428-capstone--groupofdeath--trips Built 
+ Image des428-capstone--groupofdeath--monolith Built 
+ Image des428-capstone--groupofdeath--pricing Built 
+ Container des428-capstone--groupofdeath--trips-db-1 Running 
+ Container des428-capstone--groupofdeath--monolith-1 Running 
+ Container des428-capstone--groupofdeath--pricing-db-1 Running 
+ Container des428-capstone--groupofdeath--gateway-1 Running 
+ Container des428-capstone--groupofdeath--pricing-1 Running 
+ Container des428-capstone--groupofdeath--trips-1 Running 
+ Container des428-capstone--groupofdeath--pricing-db-1 Waiting 
+ Container des428-capstone--groupofdeath--pricing-db-1 Healthy 
+ Container des428-capstone--groupofdeath--trips-db-1 Waiting 
+ Container des428-capstone--groupofdeath--pricing-1 Waiting 
+ Container des428-capstone--groupofdeath--trips-db-1 Healthy 
+ Container des428-capstone--groupofdeath--pricing-1 Healthy 
+ Container des428-capstone--groupofdeath--trips-1 Waiting 
+ Container des428-capstone--groupofdeath--pricing-1 Waiting 
+ Container des428-capstone--groupofdeath--trips-1 Healthy 
+ Container des428-capstone--groupofdeath--pricing-1 Healthy 
+ Container des428-capstone--groupofdeath--monolith-1 Waiting 
+ Container des428-capstone--groupofdeath--pricing-1 Waiting 
+ Container des428-capstone--groupofdeath--trips-1 Waiting 
+ Container des428-capstone--groupofdeath--pricing-1 Healthy 
+ Container des428-capstone--groupofdeath--trips-1 Healthy 
+ Container des428-capstone--groupofdeath--monolith-1 Healthy 
+ Image des428-capstone--groupofdeath--e2e-test Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 2.27kB done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 228B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/node:20-slim
+#3 DONE 0.0s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 53B done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 10.17kB done
+#5 DONE 0.0s
+
+#6 [1/5] FROM docker.io/library/node:20-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0
+#6 resolve docker.io/library/node:20-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0 0.0s done
+#6 DONE 0.0s
+
+#7 [2/5] WORKDIR /app
+#7 CACHED
+
+#8 [3/5] COPY package.json ./
+#8 CACHED
+
+#9 [4/5] RUN npm install
+#9 CACHED
+
+#10 [5/5] COPY test ./test
+#10 CACHED
+
+#11 exporting to image
+#11 exporting layers done
+#11 exporting manifest sha256:2f175e39a9eaddfde13548516e3f6928d4d1d88dc61ba0374d0a5810d71f57e0 done
+#11 exporting config sha256:a3e245d593b14e8d3b5fe9b1caa848798f7d9036324bb9cfa39fae50e9c1a331 done
+#11 exporting attestation manifest sha256:11162de4185120e97b37760545e5d320edf48d7f878555232bc3a2841296d714 done
+#11 exporting manifest list sha256:23bf65f508d55291478ae81f10c1cd7ae71ce5717ec7069b358917f659ea6530 done
+#11 naming to docker.io/library/des428-capstone--groupofdeath--e2e-test:latest done
+#11 unpacking to docker.io/library/des428-capstone--groupofdeath--e2e-test:latest done
+#11 DONE 0.0s
+
+#12 resolving provenance for metadata file
+#12 DONE 0.0s
+ Image des428-capstone--groupofdeath--e2e-test Built 
+ Container des428-capstone--groupofdeath--e2e-test-run-019632d83e76 Creating 
+ Container des428-capstone--groupofdeath--e2e-test-run-019632d83e76 Created 
+
+> bangkok-ride-e2e@1.0.0 test
+> node --test --test-concurrency=1
+
+TAP version 13
+# Subtest: happy path through the gateway: quote -> request -> accept -> start -> complete -> pay -> rate -> notify
+ok 1 - happy path through the gateway: quote -> request -> accept -> start -> complete -> pay -> rate -> notify
+  ---
+  duration_ms: 1149.517836
+  ...
+# Subtest: bidding through the gateway: bid, accept, the fare is the bid, the loser is told
+ok 2 - bidding through the gateway: bid, accept, the fare is the bid, the loser is told
+  ---
+  duration_ms: 830.859424
+  ...
+# Subtest: the browser journey still works: rider requests in the web form, driver works it in the web pages
+not ok 3 - the browser journey still works: rider requests in the web form, driver works it in the web pages
+  ---
+  duration_ms: 176.508393
+  location: '/app/test/system.e2e.test.js:139:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The input did not match the regular expression /^\/my\/trips\/\d+$/. Input:
+    
+    '/login?next=%2Fweb%2Ftrips'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: '/login?next=%2Fweb%2Ftrips'
+  operator: 'match'
+  stack: |-
+    TestContext.<anonymous> (/app/test/system.e2e.test.js:147:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    async Test.run (node:internal/test_runner/test:797:9)
+    async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+  ...
+# Subtest: the gateway hides service-to-service endpoints from the outside
+ok 4 - the gateway hides service-to-service endpoints from the outside
+  ---
+  duration_ms: 1.961745
+  ...
+# Subtest: a bad or missing token is refused by the Trips service itself
+ok 5 - a bad or missing token is refused by the Trips service itself
+  ---
+  duration_ms: 1.885662
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 4
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2209.405062
+

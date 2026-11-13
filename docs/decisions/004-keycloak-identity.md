@@ -1,6 +1,6 @@
 # 004 - Every service checks a Keycloak token itself (Area B: Secure)
 
-Status: **done** for identity and service-to-service tokens; BOLA finding still open (see the end).
+Status: **done**: identity, service-to-service tokens, and one BOLA flaw found and fixed.
 Owner: Area B.
 
 | Stage | What | Commit |
@@ -13,6 +13,7 @@ Owner: Area B.
 | 6 | Tokens never written to the monolith's logs | 5586e32 |
 | 7 | `scripts/beat3-auth-rejection.sh` + evidence; latency before vs after | e5de374, 009620b |
 | 8 | Legacy HS256 path and the shared `JWT_SECRET` removed | 86cd755 |
+| 9 | BOLA in the public ratings endpoints: a failing test first, then the fix | 59deb72 + the fix commit |
 
 ## Who is who (realm `bangkok-ride`, file `keycloak/bangkok-ride-realm.json`)
 
@@ -80,13 +81,38 @@ Every service checks the token itself, with Keycloak's public keys (JWKS, cached
 9. **Credentials are redacted from logs** (Authorization, Cookie, Set-Cookie, password, refresh_token).
 10. **The price list stays public** (`/pricing/quote`, `/vehicle-types`): it is not personal data.
 
+## BOLA found and fixed
+
+- **How we looked.** `scripts/bola-scan.sh` calls every route that takes an object id (payments,
+  ratings, notifications, trip pages, trips, bids) as a user who does NOT own the object, with a marker
+  hidden in the owner's trip. 21 of 21 refuse (403), leak nothing and leave the owner's object
+  unchanged (`docs/evidence/bola-scan-*.txt`).
+- **What we found.** `GET /drivers/:id/ratings` and `GET /riders/:id/ratings` (inherited code, meant as
+  a public reputation) needed no login and returned every review with its `trip_id`, `rider_id`,
+  `driver_id` and exact time. Walking the ids rebuilds who rode with whom, and when: object data
+  reached by changing an id in the URL (OWASP API1, at the property level API3).
+- **The fix.** The reputation stays public (stars, comment, who reviewed, the day). The trips, the
+  people and the exact time are shown only to the owner: the caller's `ride_id` and `role` must match
+  the `:id` in the path.
+- **Proof.** A Trips e2e test committed while it fails (59deb72, `docs/evidence/area-b-bola-before.txt`:
+  "anonymous must not see trip_id"), passing after the fix (`area-b-bola-after.txt`, trips 25/0).
+  `beat3-auth-rejection.sh` group 7 shows it live: pass 29, fail 0.
+- **Why not simply close the endpoint:** riders and drivers use the reputation to decide; the feature
+  is fine, the identifiers behind it were the flaw.
+
+## The browser-journey test (fixed)
+
+The whole-system test "the browser journey still works" had failed since before Area B: in production
+mode the session cookies are `Secure`, which clients send back only over HTTPS, and this stack serves
+plain http. One setting now decides it for every cookie: `COOKIE_SECURE` (default: Secure in
+production; docker-compose sets `false` because it serves http; set `true` behind TLS). Session
+cookies stay `HttpOnly` and `SameSite=Lax`. e2e before 4/1, after 5/0
+(`docs/evidence/area-b-cookie-before.txt`, `area-b-cookie-after.txt`).
+
 ## Open
 
-- **BOLA:** the brief asks us to find and fix one in the inherited code. Every route we read checks
-  ownership; we asked the lecturer which candidates count. Not done yet.
-- Browser journey e2e fails on the `Secure` cookie over http (pre-existing; HTTPS is not in scope).
 - Keycloak runs in dev mode (H2). If Keycloak is down, sign-in and registration fail with 503; tokens
-  already issued keep working until they expire because the keys are cached. Not measured yet.
+  already issued keep working until they expire because the keys are cached. Measured on 12 Nov 2026 (`docs/evidence/area-b-keycloak-down-20261112-1304.txt`): with Keycloak stopped, a token issued before still got 200 from Trips and the monolith, a new sign-in got 503, the public price list stayed 200, and sign-in worked again once Keycloak started. A recreated Keycloak has new signing keys, so earlier tokens stop working and users sign in again.
 - The password lives in two places (monolith SQLite and Keycloak). Moving sign-in fully to Keycloak
   would remove the copy in the monolith.
 - Reported to Area A: the monolith's SQLite is reseeded on restart, so ids can be reused while Trips
@@ -95,11 +121,4 @@ Every service checks the token itself, with Keycloak's public keys (JWKS, cached
 ## How this was built
 
 Code was written with help from an AI assistant (Claude). Every test result, number and evidence file
-above comes from our own runs on our machine; the four-part defence below is written by the owner.
-
-## Four-part defence (write this yourself, in your own words)
-
-- **Claim:**
-- **Alternative we rejected (stated fairly):**
-- **Evidence from our own runs that would read differently under that alternative:**
-- **Tradeoff we accept:**
+above comes from our own runs on our machine.
