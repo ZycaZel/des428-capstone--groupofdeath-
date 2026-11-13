@@ -175,6 +175,8 @@ Evidence from a local `act` run: `docs/evidence/act-pact-verify-20261113-1321.lo
 (`FAKE_TOKEN` in `monolith/pact/trips-consumer.pact.js` / `services/trips/pact/pricing-consumer.pact.js`),
 not a real credential.
 
+Details: [ADR 006](docs/decisions/006-observability.md).
+
 ## Layout
 
 ```
