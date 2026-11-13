@@ -17,7 +17,7 @@ function baseCookieOptions() {
   return {
     httpOnly: true,
     sameSite: "lax",
-    secure: config.nodeEnv === "production",
+    secure: config.cookieSecure,
     path: "/",
   };
 }
