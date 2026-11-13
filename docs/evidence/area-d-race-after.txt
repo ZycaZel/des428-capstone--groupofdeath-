@@ -1,0 +1,439 @@
+ Image des428-area-d-trips Building 
+ Image des428-area-d-monolith Building 
+ Image des428-area-d-pricing Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.59kB done
+#1 DONE 0.0s
+
+#2 [monolith internal] load build definition from Dockerfile
+#2 transferring dockerfile: 2.44kB 0.0s done
+#2 DONE 0.0s
+
+#3 [pricing internal] load build definition from Dockerfile
+#3 transferring dockerfile: 738B done
+#3 DONE 0.0s
+
+#4 [trips internal] load build definition from Dockerfile
+#4 transferring dockerfile: 730B done
+#4 DONE 0.0s
+
+#5 [trips internal] load metadata for docker.io/library/node:20-slim
+#5 DONE 0.0s
+
+#6 [trips internal] load .dockerignore
+#6 transferring context: 53B done
+#6 DONE 0.0s
+
+#7 [pricing internal] load .dockerignore
+#7 transferring context: 53B done
+#7 DONE 0.0s
+
+#8 [trips internal] load build context
+#8 transferring context: 558B done
+#8 DONE 0.0s
+
+#9 [pricing internal] load build context
+#9 transferring context: 212B done
+#9 DONE 0.0s
+
+#10 [trips runtime 1/5] FROM docker.io/library/node:20-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0
+#10 resolve docker.io/library/node:20-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0 0.0s done
+#10 DONE 0.0s
+
+#11 [pricing runtime 4/5] RUN npm install --omit=dev
+#11 CACHED
+
+#12 [pricing runtime 3/5] COPY package.json ./
+#12 CACHED
+
+#13 [pricing runtime 5/5] COPY src ./src
+#13 CACHED
+
+#14 [trips runtime 4/5] RUN npm install --omit=dev
+#14 CACHED
+
+#15 [trips runtime 3/5] COPY package.json ./
+#15 CACHED
+
+#16 [trips runtime 2/5] WORKDIR /app
+#16 CACHED
+
+#17 [trips runtime 5/5] COPY src ./src
+#17 CACHED
+
+#18 [pricing] exporting to image
+#18 exporting layers done
+#18 exporting manifest sha256:8212bbb47128dec4a4b9a23c518159332f9240bcf49d6d61edc1b409fceecb9d done
+#18 exporting config sha256:3253b3d29f64c3147f05d6ed149f73c00353a70561740445995c9bbc367df88b done
+#18 exporting attestation manifest sha256:9dce3f91a6f2631109352304c562050d89feb55f2fc793cff7b3605cc95ef0b2 0.0s done
+#18 exporting manifest list sha256:8d9ae6b7c55ee6bf21d80d76a07f4cf3b8c134a9857e60130b7c663f0ceadf52 done
+#18 naming to docker.io/library/des428-area-d-pricing:latest done
+#18 unpacking to docker.io/library/des428-area-d-pricing:latest done
+#18 DONE 0.0s
+
+#19 [trips] exporting to image
+#19 exporting layers done
+#19 exporting manifest sha256:61e874bc33588f648ddb506318f9a7e48a65daf3acd32fd7dad09047ebdf4fd2 done
+#19 exporting config sha256:9dc0492368e56389aaad6fb58b9f9da6983a08e9295ea4e7073e1d6bf59df342 done
+#19 exporting attestation manifest sha256:baf102e8b50baf7f999f1e7569b5fe0f5535dfb3bdd0d3a906df41d29c91a314 0.0s done
+#19 exporting manifest list sha256:388932b3f9d7538173c42523d9b15b321a6e9fd83a475312bba0b05469ead6eb done
+#19 naming to docker.io/library/des428-area-d-trips:latest done
+#19 unpacking to docker.io/library/des428-area-d-trips:latest done
+#19 DONE 0.1s
+
+#20 [pricing] resolving provenance for metadata file
+#20 DONE 0.0s
+
+#21 [trips] resolving provenance for metadata file
+#21 DONE 0.0s
+
+#22 [monolith] resolve image config for docker-image://docker.io/docker/dockerfile:1
+#22 DONE 1.0s
+
+#23 [monolith] docker-image://docker.io/docker/dockerfile:1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e
+#23 resolve docker.io/docker/dockerfile:1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e 0.0s done
+#23 CACHED
+
+#5 [monolith internal] load metadata for docker.io/library/node:20-slim
+#5 DONE 1.1s
+
+#24 [monolith internal] load .dockerignore
+#24 transferring context: 175B done
+#24 DONE 0.0s
+
+#10 [monolith prod-deps 1/5] FROM docker.io/library/node:20-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0
+#10 resolve docker.io/library/node:20-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0 0.0s done
+#10 DONE 0.0s
+
+#25 [monolith internal] load build context
+#25 transferring context: 4.36kB done
+#25 DONE 0.0s
+
+#26 [monolith prod-deps 4/5] COPY package.json package-lock.json* ./
+#26 CACHED
+
+#27 [monolith prod-deps 5/5] RUN npm install --omit=dev
+#27 CACHED
+
+#28 [monolith prod-deps 3/5] WORKDIR /app
+#28 CACHED
+
+#29 [monolith runtime 4/9] COPY --from=prod-deps /app/node_modules ./node_modules
+#29 CACHED
+
+#30 [monolith runtime 2/9] RUN groupadd --system --gid 1001 bangkokride   && useradd --system --uid 1001 --gid bangkokride bangkokride
+#30 CACHED
+
+#31 [monolith runtime 5/9] COPY package.json ./
+#31 CACHED
+
+#32 [monolith runtime 7/9] COPY views ./views
+#32 CACHED
+
+#33 [monolith runtime 8/9] COPY public ./public
+#33 CACHED
+
+#34 [monolith prod-deps 2/5] RUN apt-get update   && apt-get install -y --no-install-recommends python3 make g++   && rm -rf /var/lib/apt/lists/*
+#34 CACHED
+
+#35 [monolith runtime 6/9] COPY src ./src
+#35 CACHED
+
+#36 [monolith runtime 3/9] WORKDIR /app
+#36 CACHED
+
+#37 [monolith runtime 9/9] RUN mkdir -p /app/data && chown -R bangkokride:bangkokride /app
+#37 CACHED
+
+#38 [monolith] exporting to image
+#38 exporting layers done
+#38 exporting manifest sha256:9bf066ba05e652315dfdab0b79141d40701901280b91e6557b9771f7d2f8e856 done
+#38 exporting config sha256:3bd586030f6eaaea997abe366c1ac9d32d1403dc261bf2be6abdeb86db5a30b1 done
+#38 exporting attestation manifest sha256:02efbde0f1809cac30b5223778c09ea75fb2d258f02146edbce185814157cf41 done
+#38 exporting manifest list sha256:8a9634e899361999d51c958d122319c660cd2ceaa8c5eb0269b7328007558b53 done
+#38 naming to docker.io/library/des428-area-d-monolith:latest done
+#38 unpacking to docker.io/library/des428-area-d-monolith:latest done
+#38 DONE 0.0s
+
+#39 [monolith] resolving provenance for metadata file
+#39 DONE 0.0s
+ Image des428-area-d-pricing Built 
+ Image des428-area-d-trips Built 
+ Image des428-area-d-monolith Built 
+ Container des428-area-d-pricing-db-1 Running 
+ Container des428-area-d-trips-db-1 Running 
+ Container des428-area-d-pricing-1 Running 
+ Container des428-area-d-trips-1 Running 
+ Container des428-area-d-monolith-1 Running 
+ Container des428-area-d-pricing-db-1 Waiting 
+ Container des428-area-d-pricing-db-1 Healthy 
+ Container des428-area-d-trips-db-1 Waiting 
+ Container des428-area-d-pricing-1 Waiting 
+ Container des428-area-d-pricing-1 Healthy 
+ Container des428-area-d-trips-db-1 Healthy 
+ Container des428-area-d-trips-1 Waiting 
+ Container des428-area-d-pricing-1 Waiting 
+ Container des428-area-d-pricing-1 Healthy 
+ Container des428-area-d-trips-1 Healthy 
+ Image des428-area-d-trips-test Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 2.04kB done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 730B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/node:20-slim
+#3 DONE 0.0s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 53B done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 29.91kB done
+#5 DONE 0.0s
+
+#6 [test 1/6] FROM docker.io/library/node:20-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0
+#6 resolve docker.io/library/node:20-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0 0.0s done
+#6 DONE 0.0s
+
+#7 [test 3/6] COPY package.json ./
+#7 CACHED
+
+#8 [test 2/6] WORKDIR /app
+#8 CACHED
+
+#9 [test 4/6] RUN npm install
+#9 CACHED
+
+#10 [test 5/6] COPY src ./src
+#10 DONE 0.0s
+
+#11 [test 6/6] COPY test ./test
+#11 DONE 0.0s
+
+#12 exporting to image
+#12 exporting layers 0.1s done
+#12 exporting manifest sha256:ef0c5d1ac0924bc72e77811e49fe082a00affd2066660c3003649cd17aba1955 done
+#12 exporting config sha256:df8842c4b13d95d24eed2bc85d2363330f78c0bea008d115a980cef5aefeff80 done
+#12 exporting attestation manifest sha256:396e2525613386d8a7df70981b843ef1b368d5bec395a7b79fa580f41ec63b54 done
+#12 exporting manifest list sha256:4026d7cf08f915babbd981ab45ba8e163d97608c7601d329ac2c35a4943adf43 done
+#12 naming to docker.io/library/des428-area-d-trips-test:latest done
+#12 unpacking to docker.io/library/des428-area-d-trips-test:latest 0.0s done
+#12 DONE 0.1s
+
+#13 resolving provenance for metadata file
+#13 DONE 0.0s
+ Image des428-area-d-trips-test Built 
+ Container des428-area-d-monolith-1 Waiting 
+ Container des428-area-d-trips-1 Waiting 
+ Container des428-area-d-monolith-1 Healthy 
+ Container des428-area-d-trips-1 Healthy 
+ Container des428-area-d-trips-test-run-937b8cae442e Creating 
+ Container des428-area-d-trips-test-run-937b8cae442e Created 
+
+> trips-service@1.0.0 test
+> node --test --test-concurrency=1
+
+TAP version 13
+# {"level":"warn","service":"trips","msg":"fake answered 503","path":"/x","attempt":1}
+# {"level":"warn","service":"trips","msg":"retrying fake","path":"/x","attempt":2,"waitMs":4}
+# Subtest: Area D: a GET that gets 503 is retried and succeeds on the next attempt
+ok 1 - Area D: a GET that gets 503 is retried and succeeds on the next attempt
+  ---
+  duration_ms: 22.365383
+  ...
+# {"level":"error","service":"trips","msg":"fake error","status":503,"path":"/x"}
+# Subtest: Area D: a POST without an Idempotency-Key is never retried
+ok 2 - Area D: a POST without an Idempotency-Key is never retried
+  ---
+  duration_ms: 4.97959
+  ...
+# {"level":"warn","service":"trips","msg":"fake answered 503","path":"/x","attempt":1,"requestId":"rid"}
+# {"level":"warn","service":"trips","msg":"retrying fake","path":"/x","attempt":2,"waitMs":2,"requestId":"rid"}
+# Subtest: Area D: a POST with an Idempotency-Key is retried and sends the SAME key each time
+ok 3 - Area D: a POST with an Idempotency-Key is retried and sends the SAME key each time
+  ---
+  duration_ms: 7.219991
+  ...
+# Subtest: Area D: 400 and 401 are not retried
+ok 4 - Area D: 400 and 401 are not retried
+  ---
+  duration_ms: 2.92927
+  ...
+# {"level":"warn","service":"trips","msg":"fake call failed","path":"/slow","attempt":1,"err":"The operation was aborted due to timeout"}
+# {"level":"warn","service":"trips","msg":"retrying fake","path":"/slow","attempt":2,"waitMs":4}
+# {"level":"warn","service":"trips","msg":"fake call failed","path":"/slow","attempt":2,"err":"The operation was aborted due to timeout"}
+# {"level":"warn","service":"trips","msg":"retrying fake","path":"/slow","attempt":3,"waitMs":6}
+# {"level":"error","service":"trips","msg":"fake unreachable","path":"/slow","attempt":3,"err":"The operation was aborted due to timeout"}
+# Subtest: Area D: a reply slower than the timeout is retried, then we give up after 3 attempts
+ok 5 - Area D: a reply slower than the timeout is retried, then we give up after 3 attempts
+  ---
+  duration_ms: 926.39326
+  ...
+# Subtest: trip lifecycle (ported from the monolith's test/trips.test.js)
+    # Subtest: setup
+    ok 1 - setup
+      ---
+      duration_ms: 638.370721
+      ...
+    # Subtest: GET /trips requires auth
+    ok 2 - GET /trips requires auth
+      ---
+      duration_ms: 2.767522
+      ...
+    # Subtest: requesting a trip: 201, Location header, ids start at 7001
+    ok 3 - requesting a trip: 201, Location header, ids start at 7001
+      ---
+      duration_ms: 32.322062
+      ...
+    # Subtest: validation: missing dropoff -> 400 with details; malformed JSON -> 400
+    ok 4 - validation: missing dropoff -> 400 with details; malformed JSON -> 400
+      ---
+      duration_ms: 3.271935
+      ...
+    # Subtest: unknown vehicle class -> 400 (Pricing says so)
+    ok 5 - unknown vehicle class -> 400 (Pricing says so)
+      ---
+      duration_ms: 4.183096
+      ...
+    # Subtest: idempotent request: same Idempotency-Key returns the same trip, no duplicate
+    ok 6 - idempotent request: same Idempotency-Key returns the same trip, no duplicate
+      ---
+      duration_ms: 16.135053
+      ...
+    # Subtest: driver accept is a lost-update race: exactly one 200, one 409
+    ok 7 - driver accept is a lost-update race: exactly one 200, one 409
+      ---
+      duration_ms: 22.523174
+      ...
+    # Subtest: idempotent accept replays; a second driver still gets 409
+    ok 8 - idempotent accept replays; a second driver still gets 409
+      ---
+      duration_ms: 13.226031
+      ...
+    # Subtest: start -> complete: fare charged in the monolith, driver credited, event recorded
+    ok 9 - start -> complete: fare charged in the monolith, driver credited, event recorded
+      ---
+      duration_ms: 18.035622
+      ...
+    # Subtest: cancel: a requested trip with no charge -> cancelled, nothing refunded
+    ok 10 - cancel: a requested trip with no charge -> cancelled, nothing refunded
+      ---
+      duration_ms: 7.555988
+      ...
+    # Subtest: cancel: a matched trip that was already charged is refunded to the rider's wallet
+    ok 11 - cancel: a matched trip that was already charged is refunded to the rider's wallet
+      ---
+      duration_ms: 89.835321
+      ...
+    # Subtest: cancel is illegal once a trip is completed -> 409
+    ok 12 - cancel is illegal once a trip is completed -> 409
+      ---
+      duration_ms: 1.129533
+      ...
+    # Subtest: GET /trips is paginated with X-Total-Count / X-Page
+    ok 13 - GET /trips is paginated with X-Total-Count / X-Page
+      ---
+      duration_ms: 1.524823
+      ...
+    # Subtest: GET /trips/:id is participant-only
+    ok 14 - GET /trips/:id is participant-only
+      ---
+      duration_ms: 4.022596
+      ...
+    1..14
+ok 6 - trip lifecycle (ported from the monolith's test/trips.test.js)
+  ---
+  duration_ms: 1020.651967
+  ...
+# Subtest: two concurrent accepts of different bids yield exactly one winner
+ok 7 - two concurrent accepts of different bids yield exactly one winner
+  ---
+  duration_ms: 461.811265
+  ...
+# Subtest: accept-vs-withdraw on one bid: exactly one side wins
+ok 8 - accept-vs-withdraw on one bid: exactly one side wins
+  ---
+  duration_ms: 293.455502
+  ...
+# Subtest: bids: duplicate 409, over max fare 400, unapproved driver 403
+ok 9 - bids: duplicate 409, over max fare 400, unapproved driver 403
+  ---
+  duration_ms: 579.907886
+  ...
+# Subtest: an unapproved driver is 403 on accept
+ok 10 - an unapproved driver is 403 on accept
+  ---
+  duration_ms: 291.974678
+  ...
+# Subtest: a completed bidding trip charges the winning bid
+ok 11 - a completed bidding trip charges the winning bid
+  ---
+  duration_ms: 300.778449
+  ...
+# Subtest: scheduled rides: wait, manual dispatch, sweeper, past time rejected
+ok 12 - scheduled rides: wait, manual dispatch, sweeper, past time rejected
+  ---
+  duration_ms: 307.231695
+  ...
+# Subtest: responses carry the X-Request-Id they were given
+ok 13 - responses carry the X-Request-Id they were given
+  ---
+  duration_ms: 145.826007
+  ...
+# Subtest: Area B: monolith /internal refuses anything but a valid trips-service token
+ok 14 - Area B: monolith /internal refuses anything but a valid trips-service token
+  ---
+  duration_ms: 143.690148
+  ...
+# Subtest: Area B: Trips /internal accepts only the monolith's service token
+ok 15 - Area B: Trips /internal accepts only the monolith's service token
+  ---
+  duration_ms: 142.666654
+  ...
+# Subtest: Area D: a settlement repeated with the same Idempotency-Key is saved once
+ok 16 - Area D: a settlement repeated with the same Idempotency-Key is saved once
+  ---
+  duration_ms: 2.35065
+  ...
+# {"level":"warn","service":"trips","msg":"monolith call failed","path":"/internal/settlements","attempt":1,"requestId":"fault-816365","err":"fetch failed"}
+# {"level":"warn","service":"trips","msg":"retrying monolith","path":"/internal/settlements","attempt":2,"waitMs":15,"requestId":"fault-816365"}
+# Subtest: Area D fault 1: reply lost after the write -> retried with the same key, saved once
+ok 17 - Area D fault 1: reply lost after the write -> retried with the same key, saved once
+  ---
+  duration_ms: 44.317602
+  ...
+# {"level":"warn","service":"trips","msg":"monolith call failed","path":"/internal/settlements","attempt":1,"requestId":"fault-836078","err":"The operation was aborted due to timeout"}
+# {"level":"warn","service":"trips","msg":"retrying monolith","path":"/internal/settlements","attempt":2,"waitMs":44,"requestId":"fault-836078"}
+# Subtest: Area D fault 2: reply slower than the timeout -> retried with the same key, saved once
+ok 18 - Area D fault 2: reply slower than the timeout -> retried with the same key, saved once
+  ---
+  duration_ms: 2066.525838
+  ...
+# {"level":"warn","service":"trips","msg":"monolith answered 503","path":"/internal/settlements","attempt":1,"requestId":"fault-872440"}
+# {"level":"warn","service":"trips","msg":"retrying monolith","path":"/internal/settlements","attempt":2,"waitMs":87,"requestId":"fault-872440"}
+# {"level":"warn","service":"trips","msg":"monolith answered 503","path":"/internal/settlements","attempt":2,"requestId":"fault-872440"}
+# {"level":"warn","service":"trips","msg":"retrying monolith","path":"/internal/settlements","attempt":3,"waitMs":140,"requestId":"fault-872440"}
+# {"level":"error","service":"trips","msg":"monolith error","status":503,"path":"/internal/settlements","requestId":"fault-872440"}
+# Subtest: Area D fault 3: settlements down for a window -> refused without saving, then saved once after
+ok 19 - Area D fault 3: settlements down for a window -> refused without saving, then saved once after
+  ---
+  duration_ms: 3488.402541
+  ...
+# Subtest: Area D race: a bid placed while another bid is accepted never stays pending on a matched trip
+ok 20 - Area D race: a bid placed while another bid is accepted never stays pending on a matched trip
+  ---
+  duration_ms: 814.020266
+  ...
+1..20
+# tests 34
+# suites 0
+# pass 34
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 12051.278869
