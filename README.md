@@ -170,9 +170,12 @@ act --secret-file .env --bind
 sibling-container call to the host Docker daemon, and without `--bind` that `$PWD` has no
 counterpart on the host.
 
-`pact-verify` needs GitHub Secrets `MONOLITH_CLIENT_SECRET` and `TRIPS_CLIENT_SECRET` set on the
-repo to pass on a GitHub-hosted runner; not required for a local `act --bind` run if `.env`
+`pact-verify` needs no GitHub Secrets. If `MONOLITH_CLIENT_SECRET` and `TRIPS_CLIENT_SECRET` are set as
+repo Secrets the workflow uses them; if not, it generates throwaway random values for that run
+(`openssl rand -hex 24`) and masks them in the log. A local `act --bind` run skips this step if `.env`
 already exists (the workflow only writes one if none exists, never overwriting an existing one).
+On GitHub (run #5, commit `a019fb9`) all three checks passed, 3m 33s for the whole run; runs #1 to #4
+failed first on the missing client secrets, then on a missing `GRAFANA_ADMIN_PASSWORD`, both fixed.
 
 Evidence from a local `act` run: `docs/evidence/act-pact-verify-20261113-1321.log`. The
 `Bearer test-service-token` lines in it are the consumer tests' hardcoded fake token
