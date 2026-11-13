@@ -28,11 +28,13 @@ real service.
   One trace, 3 services, 59 spans. The first poll found only 30 spans (monolith only), so the script
   waits until all 3 services are present; complete at attempt 2/20 and 3/20.
 - Pact consumer tests: pass 1/0 per boundary. Provider verification: `RESULT pass 2 fail 0`
-  (`docs/evidence/pact-verify-20261113-0205.txt`).
+  (`docs/evidence/pact-verify-20261113-0205.txt`), and again after the merge: `RESULT pass 2 fail 0`
+  (`docs/evidence/pact-verify-20261114-0120.txt`).
 - CI under `act`, native arm64: pact-consumer 1:40; pact-verify 2:44 with the stack already running
   (`docs/evidence/act-pact-verify-20261113-1321.log`). Not measured: time on a GitHub-hosted runner.
-- Clean boot baselines: pricing 15/0, trips 34/0, monolith 41/0, e2e 4/1 (there before), beat2 16/0,
-  beat3 27/0.
+- Clean boot baselines after merging `origin/main` (53918a5) into this branch: pricing 15/0, trips 34/0,
+  monolith 41/0, e2e 5/0 (4/1 before the merge), beat2 16/0, beat3 29/0 (27 before the merge),
+  bola-scan 21/0, beat4 11/0.
 
 ## Decisions taken on the way (be ready to explain each)
 
