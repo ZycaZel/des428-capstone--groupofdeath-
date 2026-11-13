@@ -87,6 +87,12 @@ jobs:
       # never reused - so CI-only placeholder values are fine; they are not GitHub Secrets.
       # RABBITMQ_USER/PASSWORD are optional (no `:?`) and unused here (rabbitmq isn't started
       # in this subset) - set only to silence docker compose's "variable not set" warning.
+      #
+      # MONOLITH_CLIENT_SECRET/TRIPS_CLIENT_SECRET: if the repo has them as GitHub Secrets,
+      # use those; otherwise generate a throwaway value with `openssl rand -hex 24` (only
+      # Keycloak and these services ever see it, both read from this same ephemeral .env) and
+      # register it with `::add-mask::` before it's used, so the runner redacts it from the
+      # log. No value from either path is ever echoed.
       - name: Write .env for pact-verify.sh (only if missing)
         env:
           MONOLITH_CLIENT_SECRET: ${{ secrets.MONOLITH_CLIENT_SECRET }}
@@ -95,9 +101,19 @@ jobs:
           if [ -f .env ]; then
             echo ".env already exists - leaving it untouched"
           else
+            mono="$MONOLITH_CLIENT_SECRET"
+            if [ -z "$mono" ]; then
+              mono="$(openssl rand -hex 24)"
+              echo "::add-mask::$mono"
+            fi
+            trips="$TRIPS_CLIENT_SECRET"
+            if [ -z "$trips" ]; then
+              trips="$(openssl rand -hex 24)"
+              echo "::add-mask::$trips"
+            fi
             cat > .env <<EOF
-          MONOLITH_CLIENT_SECRET=${MONOLITH_CLIENT_SECRET}
-          TRIPS_CLIENT_SECRET=${TRIPS_CLIENT_SECRET}
+          MONOLITH_CLIENT_SECRET=$mono
+          TRIPS_CLIENT_SECRET=$trips
           TRIPS_DB_PASSWORD=ci-only-trips-db
           PRICING_DB_PASSWORD=ci-only-pricing-db
           KEYCLOAK_ADMIN_USER=admin
@@ -105,7 +121,7 @@ jobs:
           RABBITMQ_USER=ci-only
           RABBITMQ_PASSWORD=ci-only
           EOF
-            echo "wrote .env: 2 secrets from GitHub Secrets + CI-only non-secret placeholders"
+            echo "wrote .env: 2 secrets (from GitHub Secrets, or generated+masked if unset) + CI-only non-secret placeholders"
           fi
 
       - name: Run Pact provider verification (Stage B)
