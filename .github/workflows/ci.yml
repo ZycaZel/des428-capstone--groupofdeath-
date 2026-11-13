@@ -1,0 +1,112 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PACT_DO_NOT_TRACK: "true"
+
+jobs:
+  # Stage A: Pact consumer tests. Pure Node, no Docker, no Keycloak, no secrets - both
+  # pact/*.pact.js files stub clients/serviceToken.js with a fake string before the real
+  # client code is required (see monolith/pact/trips-consumer.pact.js and
+  # services/trips/pact/pricing-consumer.pact.js). Deliberately no `secrets:` anywhere in
+  # this job.
+  pact-consumer:
+    name: Pact consumer tests (${{ matrix.dir }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        dir: [monolith, services/trips]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.2.2
+
+      - name: Set up Node
+        uses: actions/setup-node@v4.1.0
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        working-directory: ${{ matrix.dir }}
+        run: npm ci
+
+      - name: Run Pact consumer tests
+        working-directory: ${{ matrix.dir }}
+        run: npm run test:pact
+
+  # Stage B: Pact provider verification, via scripts/pact-verify.sh against the real Trips
+  # and Pricing services.
+  #
+  # Contracts are regenerated HERE rather than handed over from pact-consumer via
+  # upload-artifact/download-artifact: artifact passing between jobs under `act` 0.2.97 has
+  # not been verified to work, and pacts/ is gitignored (generated, not source) anyway, so
+  # this job needs its own copy on disk regardless. Running the (cheap, secret-free, ~seconds)
+  # consumer tests again here is simpler and behaves identically under `act` and real GitHub
+  # Actions - no cross-job handoff to get wrong. `needs: pact-consumer` is kept so this job
+  # doesn't spend Docker time if the consumer contract tests are already broken elsewhere.
+  pact-verify:
+    name: Pact provider verification (Stage B)
+    needs: pact-consumer
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.2.2
+
+      - name: Set up Node
+        uses: actions/setup-node@v4.1.0
+        with:
+          node-version: "20"
+
+      - name: Regenerate contract (monolith -> Trips)
+        working-directory: monolith
+        run: npm ci && npm run test:pact
+
+      - name: Regenerate contract (Trips -> Pricing)
+        working-directory: services/trips
+        run: npm ci && npm run test:pact
+
+      # scripts/pact-verify.sh reads secrets via envval(), which greps a literal .env file -
+      # it never consults process.env. A real GitHub Actions checkout has no .env (gitignored),
+      # so one must be written here. Under `act --bind`, the working directory IS the real
+      # repo, so a real .env you already use for `docker compose up` is usually already
+      # present - in that case this step must NOT touch it (clobbering it under --bind would
+      # overwrite your real file and drop every other variable in it). Only ever writes a NEW
+      # file, never overwrites an existing .env.
+      #
+      # docker-compose.yml's own ${VAR:?...} interpolation needs more than the two vars
+      # envval() reads: TRIPS_DB_PASSWORD, PRICING_DB_PASSWORD, KEYCLOAK_ADMIN_USER and
+      # KEYCLOAK_ADMIN_PASSWORD are all required (`:?`) by trips/trips-db/pricing/pricing-db/
+      # keycloak, or `docker compose up` fails before any container starts. These only secure
+      # a Postgres/Keycloak instance created and destroyed within this one job - never exposed,
+      # never reused - so CI-only placeholder values are fine; they are not GitHub Secrets.
+      # RABBITMQ_USER/PASSWORD are optional (no `:?`) and unused here (rabbitmq isn't started
+      # in this subset) - set only to silence docker compose's "variable not set" warning.
+      - name: Write .env for pact-verify.sh (only if missing)
+        env:
+          MONOLITH_CLIENT_SECRET: ${{ secrets.MONOLITH_CLIENT_SECRET }}
+          TRIPS_CLIENT_SECRET: ${{ secrets.TRIPS_CLIENT_SECRET }}
+        run: |
+          if [ -f .env ]; then
+            echo ".env already exists - leaving it untouched"
+          else
+            cat > .env <<EOF
+          MONOLITH_CLIENT_SECRET=${MONOLITH_CLIENT_SECRET}
+          TRIPS_CLIENT_SECRET=${TRIPS_CLIENT_SECRET}
+          TRIPS_DB_PASSWORD=ci-only-trips-db
+          PRICING_DB_PASSWORD=ci-only-pricing-db
+          KEYCLOAK_ADMIN_USER=admin
+          KEYCLOAK_ADMIN_PASSWORD=ci-only-keycloak
+          RABBITMQ_USER=ci-only
+          RABBITMQ_PASSWORD=ci-only
+          EOF
+            echo "wrote .env: 2 secrets from GitHub Secrets + CI-only non-secret placeholders"
+          fi
+
+      - name: Run Pact provider verification (Stage B)
+        run: bash scripts/pact-verify.sh
