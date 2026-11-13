@@ -80,13 +80,15 @@ jobs:
       # file, never overwrites an existing .env.
       #
       # docker-compose.yml's own ${VAR:?...} interpolation needs more than the two vars
-      # envval() reads: TRIPS_DB_PASSWORD, PRICING_DB_PASSWORD, KEYCLOAK_ADMIN_USER and
-      # KEYCLOAK_ADMIN_PASSWORD are all required (`:?`) by trips/trips-db/pricing/pricing-db/
-      # keycloak, or `docker compose up` fails before any container starts. These only secure
-      # a Postgres/Keycloak instance created and destroyed within this one job - never exposed,
+      # envval() reads: `docker compose` validates every ${VAR:?...} in the WHOLE file before
+      # starting anything, regardless of which services are actually requested - so even
+      # rabbitmq's and grafana's own required vars must be set here, although pact-verify.sh
+      # never starts either of those services. Missing one fails the job before any container
+      # starts (see CI run #4: "required variable GRAFANA_ADMIN_PASSWORD is missing a value").
+      # All of TRIPS_DB_PASSWORD, PRICING_DB_PASSWORD, KEYCLOAK_ADMIN_USER,
+      # KEYCLOAK_ADMIN_PASSWORD, RABBITMQ_USER, RABBITMQ_PASSWORD and GRAFANA_ADMIN_PASSWORD
+      # only secure containers created and destroyed within this one job - never exposed,
       # never reused - so CI-only placeholder values are fine; they are not GitHub Secrets.
-      # RABBITMQ_USER/PASSWORD are optional (no `:?`) and unused here (rabbitmq isn't started
-      # in this subset) - set only to silence docker compose's "variable not set" warning.
       #
       # MONOLITH_CLIENT_SECRET/TRIPS_CLIENT_SECRET: if the repo has them as GitHub Secrets,
       # use those; otherwise generate a throwaway value with `openssl rand -hex 24` (only
@@ -120,6 +122,7 @@ jobs:
           KEYCLOAK_ADMIN_PASSWORD=ci-only-keycloak
           RABBITMQ_USER=ci-only
           RABBITMQ_PASSWORD=ci-only
+          GRAFANA_ADMIN_PASSWORD=ci-only-grafana
           EOF
             echo "wrote .env: 2 secrets (from GitHub Secrets, or generated+masked if unset) + CI-only non-secret placeholders"
           fi
