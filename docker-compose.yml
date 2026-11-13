@@ -56,13 +56,19 @@ services:
       target: runtime             # the slim, non-root stage of its Dockerfile
     environment:
       # Variable names come from monolith/src/config.js (the one place it reads env vars).
-      JWT_SECRET: ${MONOLITH_JWT_SECRET:?set MONOLITH_JWT_SECRET in .env}
       NODE_ENV: production
+      COOKIE_SECURE: "false"   # Area B: this stack serves plain http; set "true" behind TLS
       PORT: "8080"
       PRICING_URL: http://pricing:3003       # the extracted Pricing service (step 1)
       PRICING_TIMEOUT_MS: "2000"
       TRIPS_URL: http://trips:3001           # the extracted Trips service (step 2)
       TRIPS_TIMEOUT_MS: "5000"
+      # Area B: the monolith calls Pricing as itself (Keycloak client "monolith").
+      KEYCLOAK_TOKEN_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/token
+      KEYCLOAK_CLIENT_SECRET: ${MONOLITH_CLIENT_SECRET:?set MONOLITH_CLIENT_SECRET in .env}
+      KEYCLOAK_ISSUER: http://localhost:8081/realms/bangkok-ride
+      KEYCLOAK_JWKS_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/certs
+      KEYCLOAK_ADMIN_URL: http://keycloak:8081/admin/realms/bangkok-ride
     volumes:
       - monolith-data:/app/data   # the SQLite file lives here and survives restarts
     expose:
@@ -90,11 +96,19 @@ services:
       PORT: "3001"
       DATABASE_URL: postgres://trips:${TRIPS_DB_PASSWORD:?set TRIPS_DB_PASSWORD in .env}@trips-db:5432/trips
       # Until Area B brings Keycloak, Trips checks the monolith's own logins with the same secret.
-      JWT_SECRET: ${MONOLITH_JWT_SECRET:?set MONOLITH_JWT_SECRET in .env}
       PRICING_URL: http://pricing:3003
       MONOLITH_URL: http://monolith:8080
       HTTP_TIMEOUT_MS: "2000"
       ENABLE_TEST_RESET: ${TRIPS_ENABLE_TEST_RESET:-false}
+      # Area B: Keycloak tokens. Issuer = the public address Keycloak writes into tokens;
+      # JWKS = the Docker-network address Trips fetches the public keys from.
+      KEYCLOAK_ISSUER: http://localhost:8081/realms/bangkok-ride
+      KEYCLOAK_JWKS_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/certs
+      KEYCLOAK_AUDIENCE: trips-api
+      # TEMPORARY until the monolith logs users in through Keycloak (Area B step 3).
+      # Area B: Trips calls Pricing as itself (Keycloak client "trips-service").
+      KEYCLOAK_TOKEN_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/token
+      TRIPS_CLIENT_SECRET: ${TRIPS_CLIENT_SECRET:?set TRIPS_CLIENT_SECRET in .env}
     expose:
       - "3001"
     depends_on:
@@ -134,6 +148,11 @@ services:
     environment:
       PORT: "3003"
       DATABASE_URL: postgres://pricing:${PRICING_DB_PASSWORD:?set PRICING_DB_PASSWORD in .env}@pricing-db:5432/pricing
+      # Area B: /internal/* needs a service token (aud=pricing-api) from Keycloak.
+      KEYCLOAK_ISSUER: http://localhost:8081/realms/bangkok-ride
+      KEYCLOAK_JWKS_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/certs
+      KEYCLOAK_AUDIENCE: pricing-api
+      ALLOWED_CALLERS: monolith,trips-service
     expose:
       - "3003"
     depends_on:
@@ -164,11 +183,18 @@ services:
   # ---------------------------------------------------------------------------
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
-    command: start-dev
+    command: start-dev --import-realm
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:?set KEYCLOAK_ADMIN_USER in .env}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in .env}
       KC_HTTP_PORT: "8081"
+      KC_HOSTNAME: http://localhost:8081          # every token says iss=http://localhost:8081/...
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"     # services may still call it as keycloak:8081
+      # Read by the ${MONOLITH_CLIENT_SECRET} placeholder in the realm file at import time.
+      MONOLITH_CLIENT_SECRET: ${MONOLITH_CLIENT_SECRET:?set MONOLITH_CLIENT_SECRET in .env}
+      TRIPS_CLIENT_SECRET: ${TRIPS_CLIENT_SECRET:?set TRIPS_CLIENT_SECRET in .env}
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro   # bangkok-ride realm, imported on first boot
     ports:
       - "8081:8081"
     mem_limit: 768m
@@ -202,6 +228,9 @@ services:
       target: test
     environment:
       PRICING_URL: http://pricing:3003
+      KEYCLOAK_TOKEN_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/token
+      TRIPS_CLIENT_SECRET: ${TRIPS_CLIENT_SECRET:?set TRIPS_CLIENT_SECRET in .env}
+      MONOLITH_CLIENT_SECRET: ${MONOLITH_CLIENT_SECRET:?set MONOLITH_CLIENT_SECRET in .env}
     depends_on:
       pricing:
         condition: service_healthy
@@ -214,6 +243,9 @@ services:
     environment:
       TRIPS_URL: http://trips:3001
       MONOLITH_URL: http://monolith:8080
+      KEYCLOAK_TOKEN_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/token
+      TRIPS_CLIENT_SECRET: ${TRIPS_CLIENT_SECRET:?set TRIPS_CLIENT_SECRET in .env}
+      MONOLITH_CLIENT_SECRET: ${MONOLITH_CLIENT_SECRET:?set MONOLITH_CLIENT_SECRET in .env}
     depends_on:
       trips:
         condition: service_healthy
@@ -227,6 +259,12 @@ services:
       target: test
     environment:
       PRICING_URL: http://pricing:3003   # vehicle catalog from the real Pricing service
+      KEYCLOAK_TOKEN_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/token
+      KEYCLOAK_CLIENT_SECRET: ${MONOLITH_CLIENT_SECRET:?set MONOLITH_CLIENT_SECRET in .env}
+      KEYCLOAK_ISSUER: http://localhost:8081/realms/bangkok-ride
+      KEYCLOAK_JWKS_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/certs
+      KEYCLOAK_ADMIN_URL: http://keycloak:8081/admin/realms/bangkok-ride
+      TRIPS_CLIENT_SECRET: ${TRIPS_CLIENT_SECRET:?set TRIPS_CLIENT_SECRET in .env}
       # (Trips is faked inside the monolith's own tests: test-helpers/fakeTrips.js)
     depends_on:
       pricing:
@@ -237,6 +275,8 @@ services:
     profiles: ["test"]
     build: ./tests/e2e
     environment:
+      KEYCLOAK_TOKEN_URL: http://keycloak:8081/realms/bangkok-ride/protocol/openid-connect/token
+      MONOLITH_CLIENT_SECRET: ${MONOLITH_CLIENT_SECRET:?set MONOLITH_CLIENT_SECRET in .env}
       BASE_URL: http://gateway
       TRIPS_INTERNAL_URL: http://trips:3001
     depends_on:

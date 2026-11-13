@@ -15,6 +15,7 @@ const { randomUUID } = require("node:crypto");
 const { z } = require("zod");
 const db = require("./db");
 const fares = require("./fares");
+const { requireServiceToken } = require("./auth");
 
 const DEFAULT_VEHICLE_SLUG = "economy";
 
@@ -150,6 +151,9 @@ function buildApp() {
     const rows = await db.listVehicleTypes();
     res.json(rows.map(publicVehicleType));
   }));
+
+  // Area B: every /internal call must carry a service token from Keycloak (see auth.js).
+  app.use("/internal", requireServiceToken);
 
   // ---- internal (monolith -> pricing) ----
   app.get("/internal/catalog", handle(async (_req, res) => {

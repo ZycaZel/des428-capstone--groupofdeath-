@@ -1,0 +1,49 @@
+Beat 3 - auth rejection   2026-11-12 02:40:18   commit 59deb72
+== getting real tokens from Keycloak
+== minting short-lived tokens (monolith client lifespan 20 s for ~1 s, then restored)
+   waiting 22s until they expire
+
+== 1. Trips user API, GET /trips (through the gateway)
+PASS no token                                             expect 401     got 401 {"error":"missing bearer token","requestId":"ff0e973bec5fd956cb3c561ec29ab874"}
+PASS signature tampered                                   expect 401     got 401 {"error":"invalid token: ERR_JWS_SIGNATURE_VERIFICATION_FAILED","requestId":"9829cca25aa09
+PASS forged HS256 token with the same claims              expect 401     got 401 {"error":"invalid token: ERR_JOSE_ALG_NOT_ALLOWED","requestId":"72c0257e81826dd792da37bb83
+PASS expired (real Keycloak token, exp passed)            expect 401     got 401 {"error":"invalid token: ERR_JWT_EXPIRED","requestId":"d8a2e2d2f7a3dcd88e3845bbd3f906c8"}
+PASS wrong audience (admin-cli token)                     expect 401     got 401 {"error":"invalid token: ERR_JWT_CLAIM_VALIDATION_FAILED","requestId":"671e245552d1e44b915
+PASS valid rider token                                    expect 200     got 200 []
+
+== 2. Pricing /internal/catalog (from inside the network)
+PASS no token                                             expect 401     got 401 {"error":"missing bearer token","requestId":"3dd4db88-243c-47fb-bcb4-b17a5814889e"}
+PASS signature tampered                                   expect 401     got 401 {"error":"invalid token: ERR_JWS_SIGNATURE_VERIFICATION_FAILED","requestId":"d2fd3318-7518
+PASS expired service token                                expect 401     got 401 {"error":"invalid token: ERR_JWT_EXPIRED","requestId":"00f5c1ed-7391-4a99-a642-8eac42d6e9e
+PASS wrong audience (admin-cli token)                     expect 401     got 401 {"error":"invalid token: ERR_JWT_CLAIM_VALIDATION_FAILED","requestId":"1ffc0651-7533-4354-
+PASS a rider's own token                                  expect 403     got 403 {"error":"service token required","requestId":"cd1871ef-e9d4-4331-903c-1219d9ee7a6a"}
+PASS monolith service token                               expect 200     got 200 {"zones":[{"id":1,"name":"Suvarnabhumi Airport","surge_multiplier":1.8},{"id":2,"name":"Su
+PASS trips-service token                                  expect 200     got 200 {"zones":[{"id":1,"name":"Suvarnabhumi Airport","surge_multiplier":1.8},{"id":2,"name":"Su
+
+== 3. Trips /internal/cancellation-reasons (from inside the network)
+PASS no token                                             expect 401     got 401 {"error":"service token required"}
+PASS signature tampered                                   expect 401     got 401 {"error":"invalid service token: ERR_JWS_SIGNATURE_VERIFICATION_FAILED"}
+PASS expired service token                                expect 401     got 401 {"error":"invalid service token: ERR_JWT_EXPIRED"}
+PASS trips-service token (not for this API)               expect 401     got 401 {"error":"invalid service token: ERR_JWT_CLAIM_VALIDATION_FAILED"}
+PASS a rider's own token                                  expect 403     got 403 {"error":"user tokens may not call the internal API"}
+PASS monolith service token                               expect 200     got 200 [{"id":1,"slug":"changed_mind","label":"Changed my mind","applies_to":"rider","phase":"bef
+
+== 4. Monolith /internal/drivers/1 (from inside the network)
+PASS no token                                             expect 401     got 401 {"error":"service token required","requestId":"ac78193b-10ca-49d8-afb1-3cd6c5d67211"}
+PASS signature tampered                                   expect 401     got 401 {"error":"invalid service token: ERR_JWS_SIGNATURE_VERIFICATION_FAILED","requestId":"92e94
+PASS a rider's own token                                  expect 401     got 401 {"error":"invalid service token: ERR_JWT_CLAIM_VALIDATION_FAILED","requestId":"63213cc7-b4
+PASS monolith's own token (not for this API)              expect 401     got 401 {"error":"invalid service token: ERR_JWT_CLAIM_VALIDATION_FAILED","requestId":"a46291bd-56
+PASS trips-service token                                  expect 200|404 got 200 {"id":1,"approval_status":"approved","status":"online","vehicle_type_id":2}
+
+== 5. Gateway hides /internal even with a valid service token
+PASS GET /internal/drivers/1 from outside                 expect 404     got 404 {"error":"not found"}
+
+== 6. Ownership: rider B asks for rider A's trip
+PASS rider A reads own trip 7017                          expect 200     got 200 {"id":7017,"rider_id":1,"driver_id":null,"pickup_addr":"Sanam Luang","pickup_lat":13.7563,
+PASS rider B reads rider A's trip 7017                    expect 403|404 got 403 {"error":"you are not a participant on this trip","requestId":"9813e217895decde91ddd7d6ed1
+
+== 7. Public ratings: the reputation yes, the trips and people no (BOLA fix)
+PASS anonymous reads driver 1's ratings                   expect 200     got 200
+PASS   ... and sees no trip_id, rider_id or exact time    expect 0       got 0
+
+RESULT  pass 29  fail 0

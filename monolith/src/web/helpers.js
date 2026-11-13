@@ -6,7 +6,7 @@
 "use strict";
 
 const config = require("../config");
-const { verifyToken } = require("../middleware/auth");
+const { resolveActor, writeSessionCookies, clearSessionCookies } = require("../middleware/auth");
 const notificationsService = require("../modules/notifications/service");
 
 const FLASH_COOKIE = "ride_flash";
@@ -17,28 +17,28 @@ function baseCookieOptions() {
   return {
     httpOnly: true,
     sameSite: "lax",
-    secure: config.nodeEnv === "production",
+    secure: config.cookieSecure,
     path: "/",
   };
 }
 
-function setAuthCookie(res, token) {
-  res.cookie(config.cookieName, token, { ...baseCookieOptions(), maxAge: 12 * 60 * 60 * 1000 });
+// Area B: a session is now two cookies (Keycloak access token + refresh token), see middleware/auth.js.
+function setAuthCookie(res, tokens) {
+  writeSessionCookies(res, typeof tokens === "string" ? { token: tokens } : tokens);
 }
 
 function clearAuthCookie(res) {
-  res.clearCookie(config.cookieName, baseCookieOptions());
+  clearSessionCookies(res);
 }
 
 // Non-throwing: verifies the cookie/Bearer token and puts {role, sub, email} on res.locals.actor,
 // or null. Safe to mount app-wide — it only reads and sets res.locals, never blocks a request.
 function viewActor(req, res, next) {
-  const cookieToken = req.cookies ? req.cookies[config.cookieName] : null;
-  const header = req.headers.authorization;
-  const bearer = header && header.startsWith("Bearer ") ? header.slice(7).trim() : null;
-  const token = bearer || cookieToken || null;
-  res.locals.actor = token ? verifyToken(token) : null;
-  next();
+  // Area B: same Keycloak check as the API (and refreshes an expired browser session), never blocks.
+  resolveActor(req, res).then(
+    (r) => { res.locals.actor = r.actor; next(); },
+    () => { res.locals.actor = null; next(); }
+  );
 }
 
 // Reads and clears the one-shot flash cookie, exposing it as res.locals.flash.

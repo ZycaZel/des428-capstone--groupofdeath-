@@ -103,7 +103,13 @@ function listDocumentCatalog() {
   return getDb().prepare("SELECT * FROM documents ORDER BY id").all();
 }
 
+// Area B: undo a registration whose Keycloak account could not be created (compensating action).
+function deleteById(id) {
+  return getDb().prepare("DELETE FROM drivers WHERE id = ?").run(id);
+}
+
 module.exports = {
+  deleteById,
   insertDriver,
   findByEmail,
   findById,

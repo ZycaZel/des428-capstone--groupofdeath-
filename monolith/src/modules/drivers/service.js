@@ -5,7 +5,7 @@ const config = require("../../config");
 const { getDb } = require("../../db");
 const repository = require("./repository");
 const vehiclesService = require("../vehicles/service");
-const { signToken } = require("../../middleware/auth");
+const keycloak = require("../../clients/keycloak"); // Area B: sessions come from Keycloak
 const {
   ConflictError,
   UnauthorizedError,
@@ -34,7 +34,7 @@ function toPublicDriver(row) {
   };
 }
 
-function register({ email, password, name, vehicle_plate, vehicle_model, vehicle_type }) {
+async function register({ email, password, name, vehicle_plate, vehicle_model, vehicle_type }) {
   if (repository.findByEmail(email)) {
     throw new ConflictError(`email ${email} is already registered`);
   }
@@ -48,18 +48,26 @@ function register({ email, password, name, vehicle_plate, vehicle_model, vehicle
     vehicleModel: vehicle_model,
     vehicleTypeId: vehicleType.id,
   });
+  // Area B: the same person also needs a Keycloak account, or they could never sign in. If Keycloak
+  // refuses, undo the local insert (compensating action) so no half-made account is left behind.
+  try {
+    await keycloak.upsertUser({ email, password, name, rideId: id, role: "driver" });
+  } catch (err) {
+    repository.deleteById(id);
+    throw err;
+  }
   // A newly registered driver is 'pending' (schema default) — they cannot accept or bid until an
   // admin approves their documents.
   return toPublicDriver(repository.findById(id));
 }
 
-function login({ email, password }) {
+async function login({ email, password }) {
   const driver = repository.findByEmail(email);
   if (!driver || !bcrypt.compareSync(password, driver.password_hash)) {
     throw new UnauthorizedError("invalid email or password");
   }
-  const token = signToken({ sub: driver.id, role: "driver", email: driver.email });
-  return { token };
+  // Area B: the session comes from Keycloak (RS256, 5-minute access token + refresh token).
+  return keycloak.passwordGrant(email, password);
 }
 
 function getMe(driverId) {

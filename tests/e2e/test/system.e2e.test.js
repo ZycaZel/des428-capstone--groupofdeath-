@@ -4,6 +4,19 @@
 // Pricing) and a trip still flows end to end, money and notifications included.
 "use strict";
 
+// Area B: Trips' /internal API wants the MONOLITH's service token (the only allowed caller).
+let monolithToken;
+function monolithAuthHeader() {
+  if (monolithToken === undefined) {
+    const fetchToken =
+      'const b=new URLSearchParams({grant_type:"client_credentials",client_id:"monolith",client_secret:process.env.MONOLITH_CLIENT_SECRET||""});' +
+      'fetch(process.env.KEYCLOAK_TOKEN_URL,{method:"POST",body:b}).then(r=>r.json()).then(j=>process.stdout.write(j.access_token||""))';
+    monolithToken = require("node:child_process").execFileSync(process.execPath, ["-e", fetchToken]).toString().trim();
+    if (monolithToken.length === 0) throw new Error("could not get a monolith service token");
+  }
+  return { Authorization: `Bearer ${monolithToken}` };
+}
+
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
@@ -92,7 +105,7 @@ test("happy path through the gateway: quote -> request -> accept -> start -> com
   assert.ok(notified, "driver should be notified of the payment and the review");
 
   // The lifecycle log lives in the Trips database
-  const events = await tripsInternal.get(`/internal/trips/${tripId}/events`);
+  const events = await tripsInternal.get(`/internal/trips/${tripId}/events`).set(monolithAuthHeader());
   assert.deepEqual(events.body.map((e) => e.type), ["trip.requested", "trip.matched", "trip.enroute", "trip.completed"]);
 });
 
@@ -156,8 +169,8 @@ test("the browser journey still works: rider requests in the web form, driver wo
 });
 
 test("the gateway hides service-to-service endpoints from the outside", async () => {
-  assert.equal((await gw.get("/internal/trips/1")).status, 404);
-  assert.equal((await gw.post("/internal/settlements").send({})).status, 404);
+  assert.equal((await gw.get("/internal/trips/1").set(monolithAuthHeader())).status, 404);
+  assert.equal((await gw.post("/internal/settlements").set(monolithAuthHeader()).send({})).status, 404);
 });
 
 test("a bad or missing token is refused by the Trips service itself", async () => {

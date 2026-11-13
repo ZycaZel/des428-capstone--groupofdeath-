@@ -37,16 +37,37 @@ function startScheduler() {
   return timer;
 }
 
+// Finishes completion sagas that a crash or an outage left half-way (see service.recoverStuckSagas).
+let recovering = false;
+function startSagaRecovery() {
+  const intervalMs = Number(process.env.SAGA_RECOVERY_INTERVAL_MS || 5000);
+  const timer = setInterval(async () => {
+    if (recovering) return; // never overlap two sweeps
+    recovering = true;
+    try {
+      await service.recoverStuckSagas();
+    } catch (err) {
+      console.error(JSON.stringify({ level: "error", service: "trips", msg: "saga recovery tick failed", err: err.message }));
+    } finally {
+      recovering = false;
+    }
+  }, intervalMs);
+  timer.unref();
+  return timer;
+}
+
 async function main() {
   await waitForDb();
   await db.migrateAndSeed();
   const timer = config.schedulerAutostart ? startScheduler() : null;
+  const sagaTimer = config.schedulerAutostart ? startSagaRecovery() : null;
   const server = buildApp().listen(config.port, () => {
     console.log(JSON.stringify({ level: "info", service: "trips", msg: "listening", port: config.port }));
   });
 
   const shutdown = () => {
     if (timer) clearInterval(timer);
+    if (sagaTimer) clearInterval(sagaTimer);
     server.close(() => db.pool.end().finally(() => process.exit(0)));
     setTimeout(() => process.exit(1), 10_000).unref();
   };

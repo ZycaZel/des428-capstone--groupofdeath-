@@ -15,11 +15,26 @@
 const config = require("../config");
 const logger = require("../logger");
 const { AppError, BadRequestError } = require("../middleware/error");
+const { createServiceTokenSource } = require("./serviceToken");
 
-async function call(method, path, body, requestId) {
+// Area B: Pricing's /internal API only answers services that prove who they are.
+const serviceToken = createServiceTokenSource({
+  tokenUrl: config.keycloakTokenUrl,
+  clientId: config.keycloakClientId,
+  clientSecret: config.keycloakClientSecret,
+  timeoutMs: config.pricingTimeoutMs,
+});
+
+async function call(method, path, body, requestId, retried = false) {
   const headers = { Accept: "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (requestId) headers["X-Request-Id"] = requestId; // keep one id across the seam
+  try {
+    headers.Authorization = `Bearer ${await serviceToken()}`;
+  } catch (err) {
+    logger.error({ err: err.message, path, requestId }, "could not get a service token from Keycloak");
+    throw new AppError(503, "pricing service unavailable");
+  }
 
   let res;
   try {
@@ -35,6 +50,12 @@ async function call(method, path, body, requestId) {
     throw new AppError(503, "pricing service unavailable");
   }
 
+  if (res.status === 401 && retried === false) {
+    // Our cached token was refused (e.g. Keycloak restarted with new keys): get a fresh one, try once more.
+    logger.warn({ path, requestId }, "pricing refused our service token; retrying with a fresh one");
+    serviceToken.invalidate();
+    return call(method, path, body, requestId, true);
+  }
   const text = await res.text();
   let json = null;
   try {

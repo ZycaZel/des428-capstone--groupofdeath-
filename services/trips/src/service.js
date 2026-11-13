@@ -188,44 +188,101 @@ async function startTrip(tripId, driverId) {
   });
 }
 
+// ---- trip completion saga -------------------------------------------------------------------
+// started --settle--> settled --complete trip (same tx)--> completed
+//                        \--lost a race (trip no longer enroute)--> compensating --refund--> refunded
+// A transient failure (service down, timeout) leaves the saga where it is; the recovery sweep
+// (recoverStuckSagas) moves it on later. Only a lost race is compensated with a refund.
+
+const SAGA_TERMINAL = new Set(["completed", "refunded"]);
+const SAGA_STALE_MS = Number(process.env.SAGA_STALE_MS || 10_000);
+const SAGA_MAX_ATTEMPTS = Number(process.env.SAGA_MAX_ATTEMPTS || 20);
+
+function sagaResult(saga, trip) {
+  const s = JSON.parse(saga.settlement_json);
+  return { trip: toPublicTrip(trip), payment: s.payment, driver_earning_cents: s.driver_earning_cents };
+}
+
+// Moves the saga as far as it can go right now. Safe to call again at any point, from anywhere:
+// each step is idempotent (settle/refund keyed by trip id) and each state change is guarded.
+async function advanceSaga(tripId, requestId) {
+  for (let step = 0; step < 4; step++) {
+    const saga = await repo.findSaga(db.pool, tripId);
+    if (!saga || SAGA_TERMINAL.has(saga.state)) return saga;
+    try {
+      if (saga.state === "started") {
+        const settlement = await monolith.settleTrip(
+          { tripId, riderId: saga.rider_id, driverId: saga.driver_id, fareCents: saga.fare_cents },
+          requestId
+        );
+        await repo.moveSaga(db.pool, tripId, "started", "settled", { settlementJson: JSON.stringify(settlement) });
+      } else if (saga.state === "settled") {
+        const settlement = JSON.parse(saga.settlement_json);
+        const completed = await db.withTransaction(async (c) => {
+          const changes = await repo.completeAtomic(c, tripId, saga.driver_id, saga.fare_cents, nowIso());
+          if (changes === 0) return false;
+          await repo.insertEvent(c, tripId, "trip.completed", {
+            trip_id: tripId,
+            fare_cents: saga.fare_cents,
+            payment_id: settlement.payment.id,
+          });
+          await repo.moveSaga(c, tripId, "settled", "completed");
+          return true;
+        });
+        if (!completed) {
+          // Lost a race (e.g. the driver cancelled meanwhile): undo the charge.
+          await repo.moveSaga(db.pool, tripId, "settled", "compensating");
+        }
+      } else if (saga.state === "compensating") {
+        await monolith.refundTrip({ tripId, riderId: saga.rider_id }, requestId); // compensating action
+        await repo.moveSaga(db.pool, tripId, "compensating", "refunded");
+      }
+    } catch (err) {
+      await repo.recordSagaError(db.pool, tripId, err.message).catch(() => {});
+      throw err;
+    }
+  }
+  return repo.findSaga(db.pool, tripId);
+}
+
 async function completeTrip(tripId, driverId, requestId) {
   const trip = await repo.findById(db.pool, tripId);
   if (!trip) throw new NotFoundError(`trip ${tripId} not found`);
   if (trip.driver_id !== driverId) throw new ForbiddenError("you are not the driver on this trip");
-  if (trip.status !== "enroute") throw new ConflictError(`trip ${tripId} cannot complete from status "${trip.status}"`);
 
-  // 1. The fare: locked at bid-accept for bidding trips, otherwise from Pricing.
-  const fareCents = trip.fare_cents != null ? trip.fare_cents : await pricing.fareFor(trip, requestId);
+  let saga = await repo.findSaga(db.pool, tripId);
 
-  // 2. Money, in the monolith (one transaction there; keyed by trip id, so a repeat charges once).
-  const settlement = await monolith.settleTrip(
-    { tripId, riderId: trip.rider_id, driverId, fareCents },
-    requestId
-  );
+  // A repeat of a completion that already went through (e.g. the driver's app retried): same answer.
+  if (trip.status === "completed" && saga && saga.state === "completed") return sagaResult(saga, trip);
 
-  // 3. Mark the trip completed here. If we lose a race (e.g. the trip was cancelled meanwhile),
-  //    undo step 2 with a refund, unless someone else already completed it legitimately.
-  try {
-    const completed = await db.withTransaction(async (c) => {
-      const changes = await repo.completeAtomic(c, tripId, driverId, fareCents, nowIso());
-      if (changes === 0) throw new ConflictError(`trip ${tripId} cannot complete from status "${trip.status}"`);
-      await repo.insertEvent(c, tripId, "trip.completed", {
-        trip_id: tripId,
-        fare_cents: fareCents,
-        payment_id: settlement.payment.id,
-      });
-      return toPublicTrip(await repo.findById(c, tripId));
-    });
-    return { trip: completed, payment: settlement.payment, driver_earning_cents: settlement.driver_earning_cents };
-  } catch (err) {
-    if (err instanceof ConflictError) {
-      const now = await repo.findById(db.pool, tripId);
-      if (now && now.status !== "completed") {
-        await monolith.refundTrip({ tripId, riderId: trip.rider_id }, requestId); // compensating action
-      }
-    }
-    throw err;
+  if (!saga) {
+    if (trip.status !== "enroute") throw new ConflictError(`trip ${tripId} cannot complete from status "${trip.status}"`);
+    // The fare is fixed ONCE, here, and stored: a retry must charge the same amount.
+    const fareCents = trip.fare_cents != null ? trip.fare_cents : await pricing.fareFor(trip, requestId);
+    await repo.insertSaga(db.pool, { tripId, riderId: trip.rider_id, driverId, fareCents, now: nowIso() });
   }
+
+  saga = await advanceSaga(tripId, requestId);
+  const now = await repo.findById(db.pool, tripId);
+  if (saga.state === "completed") return sagaResult(saga, now);
+  throw new ConflictError(`trip ${tripId} cannot complete from status "${now.status}"`);
+}
+
+// Called on a timer (server.js): finish any saga a crash or an outage left half-way.
+async function recoverStuckSagas() {
+  const olderThan = new Date(Date.now() - SAGA_STALE_MS).toISOString();
+  const stuck = await repo.listStuckSagas(db.pool, olderThan, SAGA_MAX_ATTEMPTS);
+  for (const s of stuck) {
+    try {
+      const after = await advanceSaga(s.trip_id, `saga-recovery-${s.trip_id}`);
+      console.log(JSON.stringify({ level: "info", service: "trips", msg: "saga recovered",
+        trip_id: s.trip_id, from: s.state, to: after && after.state }));
+    } catch (err) {
+      console.log(JSON.stringify({ level: "warn", service: "trips", msg: "saga still stuck",
+        trip_id: s.trip_id, state: s.state, attempts: s.attempts + 1, err: err.message }));
+    }
+  }
+  return stuck.length;
 }
 
 // ---- cancel -----------------------------------------------------------------------------------
@@ -451,7 +508,7 @@ async function listBidsForDriver(driverId, { page, size }) {
 }
 
 module.exports = {
-  toPublicTrip, toPublicBid, requestTrip, acceptTrip, startTrip, completeTrip, cancelTrip,
+  toPublicTrip, toPublicBid, requestTrip, acceptTrip, startTrip, completeTrip, recoverStuckSagas, cancelTrip,
   driverCancelTrip, dispatchTrip, dispatchDueScheduledTrips, getTrip, listTrips, listAvailable,
   listAll, placeBid, listBidsForTrip, acceptBid, withdrawBid, listBidsForDriver,
 };
