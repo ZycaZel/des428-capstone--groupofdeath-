@@ -1,7 +1,7 @@
 {
   "name": "bangkok-ride",
   "version": "1.0.0",
-  "description": "DES428 case study \u2014 a production-grade ride-hailing monolith (Express + SQLite), the system students migrate toward microservices",
+  "description": "DES428 case study — a production-grade ride-hailing monolith (Express + SQLite), the system students migrate toward microservices",
   "private": true,
   "main": "src/server.js",
   "engines": {
@@ -12,6 +12,7 @@
     "test": "node --test"
   },
   "dependencies": {
+    "amqplib": "0.10.4",
     "bcryptjs": "2.4.3",
     "better-sqlite3": "11.10.0",
     "cookie-parser": "1.4.7",

@@ -9,7 +9,7 @@ const { bootstrapDb } = require("./db/bootstrap");
 const { closeDb } = require("./db");
 const { buildApp } = require("./app");
 const { startRelay, stopRelay } = require("./relay");
-
+const { startConsumer, stopConsumer } = require("./consumers/tripEvents");
 bootstrapDb();
 const app = buildApp();
 
@@ -19,6 +19,11 @@ if (config.relayAutostart) {
   startRelay();
 }
 
+// Area C: take trip events (bid.accepted, trip.dispatched) from RabbitMQ into our outbox.
+if (config.consumerAutostart) {
+  startConsumer();
+}
+
 const server = app.listen(config.port, () => {
   logger.info({ port: config.port, nodeEnv: config.nodeEnv }, "bangkok-ride listening");
 });
@@ -26,6 +31,7 @@ const server = app.listen(config.port, () => {
 function shutdown(signal) {
   logger.info({ signal }, "shutting down");
   stopRelay();
+  stopConsumer();
   server.close((err) => {
     if (err) {
       logger.error({ err }, "error while closing http server");
