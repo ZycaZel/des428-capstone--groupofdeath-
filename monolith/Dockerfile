@@ -49,4 +49,8 @@ USER bangkokride
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \
   CMD node -e "require('http').get('http://127.0.0.1:8080/health', r => process.exit(r.statusCode===200?0:1)).on('error', () => process.exit(1))"
-CMD ["node", "src/server.js"]
+# Area E: --require loads and runs telemetry.js BEFORE server.js, so OpenTelemetry's
+# instrumentation patches http/express/undici before server.js ever requires them (same reason
+# as services/pricing and services/trips). Only this runtime stage loads it - the test stage
+# above still runs plain "npm test", so monolith-test is untouched by any of this.
+CMD ["node", "--require", "./src/telemetry.js", "src/server.js"]

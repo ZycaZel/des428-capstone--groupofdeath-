@@ -1,0 +1,60 @@
+Pact Stage B - provider verification   2026-11-13 02:05:43   commit 32ca27e
+
+== bringing up only: trips trips-db pricing pricing-db keycloak
+   (gateway/monolith/rabbitmq/jaeger/prometheus/grafana deliberately NOT started)
+
+== waiting for trips and pricing to report healthy (their own Dockerfile healthchecks)
+  trips healthy
+  pricing healthy
+  compose network: des428-area-e_default
+
+== minting real service tokens from Keycloak (same recipe as scripts/beat3-auth-rejection.sh)
+  tokens minted (not shown)
+
+== verifying: monolith -> Trips (GET /internal/trips/:id)
+2026-11-12T19:06:05.805656Z  WARN ThreadId(11) pact_matching::metrics: 
+
+Please note:
+We are tracking events anonymously to gather important usage statistics like Pact version and operating system. To disable tracking, set the 'PACT_DO_NOT_TRACK' environment variable to 'true'.
+
+
+
+Verifying a pact between [1mmonolith[0m and [1mtrips[0m
+
+  a request for a requested trip (3ms loading, 311ms verification)
+     Given a trip in status requested exists
+    returns a response which
+      has status code [1m200[0m ([32mOK[0m)
+      includes headers
+        "[1mContent-Type[0m" with value "[1mapplication/json; charset=utf-8[0m" ([32mOK[0m)
+      has a matching body ([32mOK[0m)
+
+
+Pact verification OK: trips
+PASS monolith -> Trips (GET /internal/trips/:id)
+
+== verifying: Trips -> Pricing (POST /internal/locate)
+2026-11-12T19:06:08.444545Z  WARN ThreadId(11) pact_matching::metrics: 
+
+Please note:
+We are tracking events anonymously to gather important usage statistics like Pact version and operating system. To disable tracking, set the 'PACT_DO_NOT_TRACK' environment variable to 'true'.
+
+
+
+Verifying a pact between [1mtrips[0m and [1mpricing[0m
+
+  a locate request for a new trip (3ms loading, 29ms verification)
+     Given zones and vehicle types are seeded
+    returns a response which
+      has status code [1m200[0m ([32mOK[0m)
+      includes headers
+        "[1mContent-Type[0m" with value "[1mapplication/json; charset=utf-8[0m" ([32mOK[0m)
+      has a matching body ([32mOK[0m)
+
+
+Pact verification OK: pricing
+PASS Trips -> Pricing (POST /internal/locate)
+
+RESULT  pass 2  fail 0
+
+== stopping trips trips-db pricing pricing-db keycloak (freeing RAM, not touching volumes)

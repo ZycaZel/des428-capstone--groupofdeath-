@@ -1,0 +1,408 @@
+time="2026-11-13T13:15:30+07:00" level=info msg="Using docker host 'unix:///Users/kong/.docker/run/docker.sock', and daemon socket 'unix:///Users/kong/.docker/run/docker.sock'"
+level=warning msg= ⚠ You are using Apple M-series chip and you have not specified container architecture, you might encounter issues while running act. If so, try running it with '--container-architecture linux/amd64'. ⚠ 
+
+[CI/Pact consumer tests (monolith)-1      ] ⭐ Run Set up job
+[CI/Pact consumer tests (services/trips)-2] ⭐ Run Set up job
+[CI/Pact consumer tests (monolith)-1      ] 🚀  Start image=catthehacker/ubuntu:act-latest
+[CI/Pact consumer tests (services/trips)-2] 🚀  Start image=catthehacker/ubuntu:act-latest
+[CI/Pact consumer tests (services/trips)-2]   🐳  docker pull image=catthehacker/ubuntu:act-latest platform= username= forcePull=true
+[CI/Pact consumer tests (monolith)-1      ]   🐳  docker pull image=catthehacker/ubuntu:act-latest platform= username= forcePull=true
+[CI/Pact consumer tests (services/trips)-2] using DockerAuthConfig authentication for docker pull
+[CI/Pact consumer tests (monolith)-1      ] using DockerAuthConfig authentication for docker pull
+[CI/Pact consumer tests (services/trips)-2]   🐳  docker create image=catthehacker/ubuntu:act-latest platform= entrypoint=["tail" "-f" "/dev/null"] cmd=[] network="host"
+[CI/Pact consumer tests (monolith)-1      ]   🐳  docker create image=catthehacker/ubuntu:act-latest platform= entrypoint=["tail" "-f" "/dev/null"] cmd=[] network="host"
+[CI/Pact consumer tests (services/trips)-2]   🐳  docker run image=catthehacker/ubuntu:act-latest platform= entrypoint=["tail" "-f" "/dev/null"] cmd=[] network="host"
+[CI/Pact consumer tests (monolith)-1      ]   🐳  docker run image=catthehacker/ubuntu:act-latest platform= entrypoint=["tail" "-f" "/dev/null"] cmd=[] network="host"
+[CI/Pact consumer tests (services/trips)-2]   🐳  docker exec cmd=[node --no-warnings -e console.log(process.execPath)] user= workdir=
+[CI/Pact consumer tests (monolith)-1      ]   🐳  docker exec cmd=[node --no-warnings -e console.log(process.execPath)] user= workdir=
+[CI/Pact consumer tests (services/trips)-2]   ✅  Success - Set up job
+[CI/Pact consumer tests (services/trips)-2]   ☁  git clone 'https://github.com/actions/setup-node' # ref=v4.1.0
+[CI/Pact consumer tests (monolith)-1      ]   ✅  Success - Set up job
+[CI/Pact consumer tests (monolith)-1      ]   ☁  git clone 'https://github.com/actions/setup-node' # ref=v4.1.0
+[CI/Pact consumer tests (services/trips)-2] 🧪  Matrix: map[dir:services/trips]
+[CI/Pact consumer tests (services/trips)-2] ⭐ Run Main Checkout
+[CI/Pact consumer tests (services/trips)-2]   ✅  Success - Main Checkout [1.721708ms]
+[CI/Pact consumer tests (services/trips)-2] ⭐ Run Main Set up Node
+[CI/Pact consumer tests (services/trips)-2]   🐳  docker cp src=/Users/kong/.cache/act/actions-setup-node@v4.1.0/ dst=/var/run/act/actions/actions-setup-node@v4.1.0/
+[CI/Pact consumer tests (monolith)-1      ] 🧪  Matrix: map[dir:monolith]
+[CI/Pact consumer tests (monolith)-1      ] ⭐ Run Main Checkout
+[CI/Pact consumer tests (monolith)-1      ]   ✅  Success - Main Checkout [1.325292ms]
+[CI/Pact consumer tests (monolith)-1      ] ⭐ Run Main Set up Node
+[CI/Pact consumer tests (monolith)-1      ]   🐳  docker cp src=/Users/kong/.cache/act/actions-setup-node@v4.1.0/ dst=/var/run/act/actions/actions-setup-node@v4.1.0/
+[CI/Pact consumer tests (services/trips)-2]   🐳  docker exec cmd=[/opt/acttoolcache/node/24.22.2/arm64/bin/node /var/run/act/actions/actions-setup-node@v4.1.0/dist/setup/index.js] user= workdir=
+[CI/Pact consumer tests (services/trips)-2]   | Found in cache @ /opt/hostedtoolcache/node/20.20.2/arm64
+[CI/Pact consumer tests (services/trips)-2]   | (node:32) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+[CI/Pact consumer tests (services/trips)-2]   | (Use `node --trace-deprecation ...` to show where the warning was created)
+[CI/Pact consumer tests (services/trips)-2]   ❓  ::group::Environment details
+[CI/Pact consumer tests (services/trips)-2]   | node: v20.20.2
+[CI/Pact consumer tests (services/trips)-2]   | npm: 10.8.2
+[CI/Pact consumer tests (services/trips)-2]   | yarn: 
+[CI/Pact consumer tests (services/trips)-2]   ❓  ::endgroup::
+[CI/Pact consumer tests (services/trips)-2]   ❓ add-matcher /run/act/actions/actions-setup-node@v4.1.0/.github/tsc.json
+[CI/Pact consumer tests (services/trips)-2]   ❓ add-matcher /run/act/actions/actions-setup-node@v4.1.0/.github/eslint-stylish.json
+[CI/Pact consumer tests (services/trips)-2]   ❓ add-matcher /run/act/actions/actions-setup-node@v4.1.0/.github/eslint-compact.json
+[CI/Pact consumer tests (services/trips)-2]   ✅  Success - Main Set up Node [2.1589195s]
+[CI/Pact consumer tests (services/trips)-2]   ⚙  ::set-output:: node-version=v20.20.2
+[CI/Pact consumer tests (services/trips)-2]   ⚙  ::add-path:: /opt/hostedtoolcache/node/20.20.2/arm64/bin
+[CI/Pact consumer tests (services/trips)-2] ⭐ Run Main Install dependencies
+[CI/Pact consumer tests (services/trips)-2]   🐳  docker exec cmd=[bash -e /var/run/act/workflow/2] user= workdir=services/trips
+[CI/Pact consumer tests (monolith)-1      ]   🐳  docker exec cmd=[/opt/acttoolcache/node/24.22.2/arm64/bin/node /var/run/act/actions/actions-setup-node@v4.1.0/dist/setup/index.js] user= workdir=
+[CI/Pact consumer tests (monolith)-1      ]   | Found in cache @ /opt/hostedtoolcache/node/20.20.2/arm64
+[CI/Pact consumer tests (monolith)-1      ]   | (node:32) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+[CI/Pact consumer tests (monolith)-1      ]   | (Use `node --trace-deprecation ...` to show where the warning was created)
+[CI/Pact consumer tests (monolith)-1      ]   ❓  ::group::Environment details
+[CI/Pact consumer tests (monolith)-1      ]   | node: v20.20.2
+[CI/Pact consumer tests (monolith)-1      ]   | npm: 10.8.2
+[CI/Pact consumer tests (monolith)-1      ]   | yarn: 
+[CI/Pact consumer tests (monolith)-1      ]   ❓  ::endgroup::
+[CI/Pact consumer tests (monolith)-1      ]   ❓ add-matcher /run/act/actions/actions-setup-node@v4.1.0/.github/tsc.json
+[CI/Pact consumer tests (monolith)-1      ]   ❓ add-matcher /run/act/actions/actions-setup-node@v4.1.0/.github/eslint-stylish.json
+[CI/Pact consumer tests (monolith)-1      ]   ❓ add-matcher /run/act/actions/actions-setup-node@v4.1.0/.github/eslint-compact.json
+[CI/Pact consumer tests (monolith)-1      ]   ✅  Success - Main Set up Node [2.096646s]
+[CI/Pact consumer tests (monolith)-1      ]   ⚙  ::set-output:: node-version=v20.20.2
+[CI/Pact consumer tests (monolith)-1      ]   ⚙  ::add-path:: /opt/hostedtoolcache/node/20.20.2/arm64/bin
+[CI/Pact consumer tests (monolith)-1      ] ⭐ Run Main Install dependencies
+[CI/Pact consumer tests (monolith)-1      ]   🐳  docker exec cmd=[bash -e /var/run/act/workflow/2] user= workdir=monolith
+[CI/Pact consumer tests (services/trips)-2]   | npm warn deprecated rimraf@2.6.2: Rimraf versions prior to v4 are no longer supported
+[CI/Pact consumer tests (services/trips)-2]   | npm warn deprecated supertest@7.0.0: Please upgrade to supertest v7.1.3+, see release notes at https://github.com/forwardemail/supertest/releases/tag/v7.1.3 - maintenance is supported by Forward Email @ https://forwardemail.net
+[CI/Pact consumer tests (services/trips)-2]   | npm warn deprecated inflight@1.0.6: This module is not supported, and leaks memory. Do not use it. Check out lru-cache if you want a good and tested way to coalesce async requests by a key value, which is much more comprehensive and powerful.
+[CI/Pact consumer tests (services/trips)-2]   | npm warn deprecated glob@8.1.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+[CI/Pact consumer tests (monolith)-1      ]   | npm warn deprecated supertest@7.0.0: Please upgrade to supertest v7.1.3+, see release notes at https://github.com/forwardemail/supertest/releases/tag/v7.1.3 - maintenance is supported by Forward Email @ https://forwardemail.net
+[CI/Pact consumer tests (monolith)-1      ]   | npm warn deprecated rimraf@2.6.2: Rimraf versions prior to v4 are no longer supported
+[CI/Pact consumer tests (services/trips)-2]   | npm warn deprecated @opentelemetry/sdk-trace-node@1.30.1: Use @opentelemetry/sdk-trace package
+[CI/Pact consumer tests (monolith)-1      ]   | npm warn deprecated prebuild-install@7.1.3: No longer maintained. Please contact the author of the relevant native addon; alternatives are available.
+[CI/Pact consumer tests (services/trips)-2]   | npm warn deprecated glob@7.2.3: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+[CI/Pact consumer tests (monolith)-1      ]   | npm warn deprecated inflight@1.0.6: This module is not supported, and leaks memory. Do not use it. Check out lru-cache if you want a good and tested way to coalesce async requests by a key value, which is much more comprehensive and powerful.
+[CI/Pact consumer tests (services/trips)-2]   | npm warn deprecated @opentelemetry/propagator-jaeger@1.30.1: Package no longer supported. See https://github.com/open-telemetry/opentelemetry-js/pull/7077
+[CI/Pact consumer tests (monolith)-1      ]   | npm warn deprecated glob@8.1.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+[CI/Pact consumer tests (services/trips)-2]   | npm warn deprecated superagent@9.0.2: Please upgrade to superagent v10.2.2+, see release notes at https://github.com/forwardemail/superagent/releases/tag/v10.2.2 - maintenance is supported by Forward Email @ https://forwardemail.net
+[CI/Pact consumer tests (monolith)-1      ]   | npm warn deprecated glob@7.2.3: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+[CI/Pact consumer tests (monolith)-1      ]   | npm warn deprecated @opentelemetry/sdk-trace-node@1.30.1: Use @opentelemetry/sdk-trace package
+[CI/Pact consumer tests (monolith)-1      ]   | npm warn deprecated superagent@9.0.2: Please upgrade to superagent v10.2.2+, see release notes at https://github.com/forwardemail/superagent/releases/tag/v10.2.2 - maintenance is supported by Forward Email @ https://forwardemail.net
+[CI/Pact consumer tests (monolith)-1      ]   | npm warn deprecated @opentelemetry/propagator-jaeger@1.30.1: Package no longer supported. See https://github.com/open-telemetry/opentelemetry-js/pull/7077
+[CI/Pact consumer tests (monolith)-1      ]   | npm warn deprecated uuid@9.0.1: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).
+[CI/Pact consumer tests (services/trips)-2]   | npm warn deprecated @opentelemetry/sdk-trace-base@1.30.1: Use @opentelemetry/sdk-trace package
+[CI/Pact consumer tests (services/trips)-2]   | npm warn deprecated graphql@14.7.0: No longer supported; please update to a newer version. Details: https://github.com/graphql/graphql-js#version-support
+[CI/Pact consumer tests (monolith)-1      ]   | npm warn deprecated @opentelemetry/sdk-trace-base@1.30.1: Use @opentelemetry/sdk-trace package
+[CI/Pact consumer tests (monolith)-1      ]   | npm warn deprecated graphql@14.7.0: No longer supported; please update to a newer version. Details: https://github.com/graphql/graphql-js#version-support
+[CI/Pact consumer tests (services/trips)-2]   | 
+[CI/Pact consumer tests (services/trips)-2]   | added 338 packages, and audited 339 packages in 1m
+[CI/Pact consumer tests (services/trips)-2]   | 
+[CI/Pact consumer tests (services/trips)-2]   | 35 packages are looking for funding
+[CI/Pact consumer tests (services/trips)-2]   |   run `npm fund` for details
+[CI/Pact consumer tests (services/trips)-2]   | 
+[CI/Pact consumer tests (services/trips)-2]   | 40 vulnerabilities (3 low, 24 moderate, 13 high)
+[CI/Pact consumer tests (services/trips)-2]   | 
+[CI/Pact consumer tests (services/trips)-2]   | To address issues that do not require attention, run:
+[CI/Pact consumer tests (services/trips)-2]   |   npm audit fix
+[CI/Pact consumer tests (services/trips)-2]   | 
+[CI/Pact consumer tests (services/trips)-2]   | To address all issues (including breaking changes), run:
+[CI/Pact consumer tests (services/trips)-2]   |   npm audit fix --force
+[CI/Pact consumer tests (services/trips)-2]   | 
+[CI/Pact consumer tests (services/trips)-2]   | Run `npm audit` for details.
+[CI/Pact consumer tests (services/trips)-2]   ✅  Success - Main Install dependencies [1m2.198152208s]
+[CI/Pact consumer tests (services/trips)-2] ⭐ Run Main Run Pact consumer tests
+[CI/Pact consumer tests (services/trips)-2]   🐳  docker exec cmd=[bash -e /var/run/act/workflow/3] user= workdir=services/trips
+[CI/Pact consumer tests (services/trips)-2]   | 
+[CI/Pact consumer tests (services/trips)-2]   | > trips-service@1.0.0 test:pact
+[CI/Pact consumer tests (services/trips)-2]   | > rm -f pacts/*.json && node --test pact/pricing-consumer.pact.js
+[CI/Pact consumer tests (services/trips)-2]   | 
+[CI/Pact consumer tests (services/trips)-2]   | TAP version 13
+[CI/Pact consumer tests (services/trips)-2]   | # [06:16:40.254] [32mINFO[39m (119): [36m0.4.20: pact native library successfully found, and the correct version[39m
+[CI/Pact consumer tests (services/trips)-2]   | # 2026-11-13T06:16:40.332043Z  INFO tokio-runtime-worker pact_mock_server::hyper_server: Received request POST /internal/locate
+[CI/Pact consumer tests (services/trips)-2]   | # 2026-11-13T06:16:40.332100Z  INFO tokio-runtime-worker pact_matching: comparing to expected HTTP Request ( method: POST, path: /internal/locate, query: None, headers: Some({"Authorization": ["Bearer test-service-token"], "Content-Type": ["application/json"]}), body: Present(114 bytes, application/json) )
+[CI/Pact consumer tests (services/trips)-2]   | # 2026-11-13T06:16:40.333238Z  INFO tokio-runtime-worker pact_mock_server::hyper_server: Request matched, sending response
+[CI/Pact consumer tests (services/trips)-2]   | # Subtest: Trips -> Pricing: POST /internal/locate returns the fields Trips reads
+[CI/Pact consumer tests (services/trips)-2]   | ok 1 - Trips -> Pricing: POST /internal/locate returns the fields Trips reads
+[CI/Pact consumer tests (services/trips)-2]   |   ---
+[CI/Pact consumer tests (services/trips)-2]   |   duration_ms: 71.424125
+[CI/Pact consumer tests (services/trips)-2]   |   ...
+[CI/Pact consumer tests (services/trips)-2]   | 1..1
+[CI/Pact consumer tests (services/trips)-2]   | # tests 1
+[CI/Pact consumer tests (services/trips)-2]   | # suites 0
+[CI/Pact consumer tests (services/trips)-2]   | # pass 1
+[CI/Pact consumer tests (services/trips)-2]   | # fail 0
+[CI/Pact consumer tests (services/trips)-2]   | # cancelled 0
+[CI/Pact consumer tests (services/trips)-2]   | # skipped 0
+[CI/Pact consumer tests (services/trips)-2]   | # todo 0
+[CI/Pact consumer tests (services/trips)-2]   | # duration_ms 1152.946959
+[CI/Pact consumer tests (services/trips)-2]   ✅  Success - Main Run Pact consumer tests [1.366824292s]
+[CI/Pact consumer tests (monolith)-1      ]   | 
+[CI/Pact consumer tests (monolith)-1      ]   | added 354 packages, and audited 355 packages in 1m
+[CI/Pact consumer tests (monolith)-1      ]   | 
+[CI/Pact consumer tests (monolith)-1      ]   | 42 packages are looking for funding
+[CI/Pact consumer tests (monolith)-1      ]   |   run `npm fund` for details
+[CI/Pact consumer tests (services/trips)-2] ⭐ Run Post Set up Node
+[CI/Pact consumer tests (monolith)-1      ]   | 
+[CI/Pact consumer tests (monolith)-1      ]   | 42 vulnerabilities (3 low, 24 moderate, 14 high, 1 critical)
+[CI/Pact consumer tests (monolith)-1      ]   | 
+[CI/Pact consumer tests (monolith)-1      ]   | To address issues that do not require attention, run:
+[CI/Pact consumer tests (monolith)-1      ]   |   npm audit fix
+[CI/Pact consumer tests (monolith)-1      ]   | 
+[CI/Pact consumer tests (monolith)-1      ]   | To address all issues (including breaking changes), run:
+[CI/Pact consumer tests (monolith)-1      ]   |   npm audit fix --force
+[CI/Pact consumer tests (monolith)-1      ]   | 
+[CI/Pact consumer tests (monolith)-1      ]   | Run `npm audit` for details.
+[CI/Pact consumer tests (services/trips)-2]   🐳  docker exec cmd=[/opt/acttoolcache/node/24.22.2/arm64/bin/node /var/run/act/actions/actions-setup-node@v4.1.0/dist/cache-save/index.js] user= workdir=
+[CI/Pact consumer tests (monolith)-1      ]   ✅  Success - Main Install dependencies [1m2.843893s]
+[CI/Pact consumer tests (monolith)-1      ] ⭐ Run Main Run Pact consumer tests
+[CI/Pact consumer tests (services/trips)-2]   | (node:127) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+[CI/Pact consumer tests (services/trips)-2]   | (Use `node --trace-deprecation ...` to show where the warning was created)
+[CI/Pact consumer tests (services/trips)-2]   ✅  Success - Post Set up Node [281.894875ms]
+[CI/Pact consumer tests (services/trips)-2] ⭐ Run Complete job
+[CI/Pact consumer tests (services/trips)-2] Cleaning up container for job Pact consumer tests (services/trips)
+[CI/Pact consumer tests (monolith)-1      ]   🐳  docker exec cmd=[bash -e /var/run/act/workflow/3] user= workdir=monolith
+[CI/Pact consumer tests (monolith)-1      ]   | 
+[CI/Pact consumer tests (monolith)-1      ]   | > bangkok-***@1.0.0 test:pact
+[CI/Pact consumer tests (monolith)-1      ]   | > rm -f pacts/*.json && node --test pact/trips-consumer.pact.js
+[CI/Pact consumer tests (monolith)-1      ]   | 
+[CI/Pact consumer tests (monolith)-1      ]   | TAP version 13
+[CI/Pact consumer tests (services/trips)-2]   ✅  Success - Complete job
+[CI/Pact consumer tests (services/trips)-2] 🏁  Job succeeded
+[CI/Pact consumer tests (monolith)-1      ]   | # [06:16:41.857] [32mINFO[39m (131): [36m0.4.20: pact native library successfully found, and the correct version[39m
+[CI/Pact consumer tests (monolith)-1      ]   | # 2026-11-13T06:16:41.954280Z  INFO tokio-runtime-worker pact_mock_server::hyper_server: Received request GET /internal/trips/7001
+[CI/Pact consumer tests (monolith)-1      ]   | # 2026-11-13T06:16:41.954325Z  INFO tokio-runtime-worker pact_matching: comparing to expected HTTP Request ( method: GET, path: /internal/trips/7001, query: None, headers: Some({"Authorization": ["Bearer test-service-token"]}), body: Missing )
+[CI/Pact consumer tests (monolith)-1      ]   | # 2026-11-13T06:16:41.954921Z  INFO tokio-runtime-worker pact_mock_server::hyper_server: Request matched, sending response
+[CI/Pact consumer tests (monolith)-1      ]   | # Subtest: monolith -> Trips: GET /internal/trips/:id returns the fields the monolith reads
+[CI/Pact consumer tests (monolith)-1      ]   | ok 1 - monolith -> Trips: GET /internal/trips/:id returns the fields the monolith reads
+[CI/Pact consumer tests (monolith)-1      ]   |   ---
+[CI/Pact consumer tests (monolith)-1      ]   |   duration_ms: 95.3715
+[CI/Pact consumer tests (monolith)-1      ]   |   ...
+[CI/Pact consumer tests (monolith)-1      ]   | 1..1
+[CI/Pact consumer tests (monolith)-1      ]   | # tests 1
+[CI/Pact consumer tests (monolith)-1      ]   | # suites 0
+[CI/Pact consumer tests (monolith)-1      ]   | # pass 1
+[CI/Pact consumer tests (monolith)-1      ]   | # fail 0
+[CI/Pact consumer tests (monolith)-1      ]   | # cancelled 0
+[CI/Pact consumer tests (monolith)-1      ]   | # skipped 0
+[CI/Pact consumer tests (monolith)-1      ]   | # todo 0
+[CI/Pact consumer tests (monolith)-1      ]   | # duration_ms 964.162959
+[CI/Pact consumer tests (monolith)-1      ]   ✅  Success - Main Run Pact consumer tests [1.31573175s]
+[CI/Pact consumer tests (monolith)-1      ] ⭐ Run Post Set up Node
+[CI/Pact consumer tests (monolith)-1      ]   🐳  docker exec cmd=[/opt/acttoolcache/node/24.22.2/arm64/bin/node /var/run/act/actions/actions-setup-node@v4.1.0/dist/cache-save/index.js] user= workdir=
+[CI/Pact consumer tests (monolith)-1      ]   | (node:139) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+[CI/Pact consumer tests (monolith)-1      ]   | (Use `node --trace-deprecation ...` to show where the warning was created)
+[CI/Pact consumer tests (monolith)-1      ]   ✅  Success - Post Set up Node [148.2105ms]
+[CI/Pact consumer tests (monolith)-1      ] ⭐ Run Complete job
+[CI/Pact consumer tests (monolith)-1      ] Cleaning up container for job Pact consumer tests (monolith)
+[CI/Pact consumer tests (monolith)-1      ]   ✅  Success - Complete job
+[CI/Pact consumer tests (monolith)-1      ] 🏁  Job succeeded
+[CI/Pact provider verification (Stage B)  ] ⭐ Run Set up job
+[CI/Pact provider verification (Stage B)  ] 🚀  Start image=catthehacker/ubuntu:act-latest
+[CI/Pact provider verification (Stage B)  ]   🐳  docker pull image=catthehacker/ubuntu:act-latest platform= username= forcePull=true
+[CI/Pact provider verification (Stage B)  ] using DockerAuthConfig authentication for docker pull
+[CI/Pact provider verification (Stage B)  ]   🐳  docker create image=catthehacker/ubuntu:act-latest platform= entrypoint=["tail" "-f" "/dev/null"] cmd=[] network="host"
+[CI/Pact provider verification (Stage B)  ]   🐳  docker run image=catthehacker/ubuntu:act-latest platform= entrypoint=["tail" "-f" "/dev/null"] cmd=[] network="host"
+[CI/Pact provider verification (Stage B)  ]   🐳  docker exec cmd=[node --no-warnings -e console.log(process.execPath)] user= workdir=
+[CI/Pact provider verification (Stage B)  ]   ✅  Success - Set up job
+[CI/Pact provider verification (Stage B)  ]   ☁  git clone 'https://github.com/actions/setup-node' # ref=v4.1.0
+[CI/Pact provider verification (Stage B)  ] ⭐ Run Main Checkout
+[CI/Pact provider verification (Stage B)  ]   ✅  Success - Main Checkout [2.532084ms]
+[CI/Pact provider verification (Stage B)  ] ⭐ Run Main Set up Node
+[CI/Pact provider verification (Stage B)  ]   🐳  docker cp src=/Users/kong/.cache/act/actions-setup-node@v4.1.0/ dst=/var/run/act/actions/actions-setup-node@v4.1.0/
+[CI/Pact provider verification (Stage B)  ]   🐳  docker exec cmd=[/opt/acttoolcache/node/24.22.2/arm64/bin/node /var/run/act/actions/actions-setup-node@v4.1.0/dist/setup/index.js] user= workdir=
+[CI/Pact provider verification (Stage B)  ]   | Found in cache @ /opt/hostedtoolcache/node/20.20.2/arm64
+[CI/Pact provider verification (Stage B)  ]   | (node:32) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+[CI/Pact provider verification (Stage B)  ]   | (Use `node --trace-deprecation ...` to show where the warning was created)
+[CI/Pact provider verification (Stage B)  ]   ❓  ::group::Environment details
+[CI/Pact provider verification (Stage B)  ]   | node: v20.20.2
+[CI/Pact provider verification (Stage B)  ]   | npm: 10.8.2
+[CI/Pact provider verification (Stage B)  ]   | yarn: 
+[CI/Pact provider verification (Stage B)  ]   ❓  ::endgroup::
+[CI/Pact provider verification (Stage B)  ]   ❓ add-matcher /run/act/actions/actions-setup-node@v4.1.0/.github/tsc.json
+[CI/Pact provider verification (Stage B)  ]   ❓ add-matcher /run/act/actions/actions-setup-node@v4.1.0/.github/eslint-stylish.json
+[CI/Pact provider verification (Stage B)  ]   ❓ add-matcher /run/act/actions/actions-setup-node@v4.1.0/.github/eslint-compact.json
+[CI/Pact provider verification (Stage B)  ]   ✅  Success - Main Set up Node [1.846878292s]
+[CI/Pact provider verification (Stage B)  ]   ⚙  ::set-output:: node-version=v20.20.2
+[CI/Pact provider verification (Stage B)  ]   ⚙  ::add-path:: /opt/hostedtoolcache/node/20.20.2/arm64/bin
+[CI/Pact provider verification (Stage B)  ] ⭐ Run Main Regenerate contract (monolith -> Trips)
+[CI/Pact provider verification (Stage B)  ]   🐳  docker exec cmd=[bash -e /var/run/act/workflow/2] user= workdir=monolith
+[CI/Pact provider verification (Stage B)  ]   | npm warn deprecated supertest@7.0.0: Please upgrade to supertest v7.1.3+, see release notes at https://github.com/forwardemail/supertest/releases/tag/v7.1.3 - maintenance is supported by Forward Email @ https://forwardemail.net
+[CI/Pact provider verification (Stage B)  ]   | npm warn deprecated rimraf@2.6.2: Rimraf versions prior to v4 are no longer supported
+[CI/Pact provider verification (Stage B)  ]   | npm warn deprecated uuid@9.0.1: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).
+[CI/Pact provider verification (Stage B)  ]   | npm warn deprecated inflight@1.0.6: This module is not supported, and leaks memory. Do not use it. Check out lru-cache if you want a good and tested way to coalesce async requests by a key value, which is much more comprehensive and powerful.
+[CI/Pact provider verification (Stage B)  ]   | npm warn deprecated glob@8.1.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+[CI/Pact provider verification (Stage B)  ]   | npm warn deprecated prebuild-install@7.1.3: No longer maintained. Please contact the author of the relevant native addon; alternatives are available.
+[CI/Pact provider verification (Stage B)  ]   | npm warn deprecated superagent@9.0.2: Please upgrade to superagent v10.2.2+, see release notes at https://github.com/forwardemail/superagent/releases/tag/v10.2.2 - maintenance is supported by Forward Email @ https://forwardemail.net
+[CI/Pact provider verification (Stage B)  ]   | npm warn deprecated glob@7.2.3: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+[CI/Pact provider verification (Stage B)  ]   | npm warn deprecated @opentelemetry/propagator-jaeger@1.30.1: Package no longer supported. See https://github.com/open-telemetry/opentelemetry-js/pull/7077
+[CI/Pact provider verification (Stage B)  ]   | npm warn deprecated @opentelemetry/sdk-trace-node@1.30.1: Use @opentelemetry/sdk-trace package
+[CI/Pact provider verification (Stage B)  ]   | npm warn deprecated @opentelemetry/sdk-trace-base@1.30.1: Use @opentelemetry/sdk-trace package
+[CI/Pact provider verification (Stage B)  ]   | npm warn deprecated graphql@14.7.0: No longer supported; please update to a newer version. Details: https://github.com/graphql/graphql-js#version-support
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | added 354 packages, and audited 355 packages in 37s
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | 42 packages are looking for funding
+[CI/Pact provider verification (Stage B)  ]   |   run `npm fund` for details
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | 42 vulnerabilities (3 low, 24 moderate, 14 high, 1 critical)
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | To address issues that do not require attention, run:
+[CI/Pact provider verification (Stage B)  ]   |   npm audit fix
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | To address all issues (including breaking changes), run:
+[CI/Pact provider verification (Stage B)  ]   |   npm audit fix --force
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | Run `npm audit` for details.
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | > bangkok-***@1.0.0 test:pact
+[CI/Pact provider verification (Stage B)  ]   | > rm -f pacts/*.json && node --test pact/trips-consumer.pact.js
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | TAP version 13
+[CI/Pact provider verification (Stage B)  ]   | # [06:17:26.408] [32mINFO[39m (125): [36m0.4.20: pact native library successfully found, and the correct version[39m
+[CI/Pact provider verification (Stage B)  ]   | # 2026-11-13T06:17:26.501716Z  INFO tokio-runtime-worker pact_mock_server::hyper_server: Received request GET /internal/trips/7001
+[CI/Pact provider verification (Stage B)  ]   | # 2026-11-13T06:17:26.501772Z  INFO tokio-runtime-worker pact_matching: comparing to expected HTTP Request ( method: GET, path: /internal/trips/7001, query: None, headers: Some({"Authorization": ["Bearer test-service-token"]}), body: Missing )
+[CI/Pact provider verification (Stage B)  ]   | # 2026-11-13T06:17:26.502234Z  INFO tokio-runtime-worker pact_mock_server::hyper_server: Request matched, sending response
+[CI/Pact provider verification (Stage B)  ]   | # Subtest: monolith -> Trips: GET /internal/trips/:id returns the fields the monolith reads
+[CI/Pact provider verification (Stage B)  ]   | ok 1 - monolith -> Trips: GET /internal/trips/:id returns the fields the monolith reads
+[CI/Pact provider verification (Stage B)  ]   |   ---
+[CI/Pact provider verification (Stage B)  ]   |   duration_ms: 90.64175
+[CI/Pact provider verification (Stage B)  ]   |   ...
+[CI/Pact provider verification (Stage B)  ]   | 1..1
+[CI/Pact provider verification (Stage B)  ]   | # tests 1
+[CI/Pact provider verification (Stage B)  ]   | # suites 0
+[CI/Pact provider verification (Stage B)  ]   | # pass 1
+[CI/Pact provider verification (Stage B)  ]   | # fail 0
+[CI/Pact provider verification (Stage B)  ]   | # cancelled 0
+[CI/Pact provider verification (Stage B)  ]   | # skipped 0
+[CI/Pact provider verification (Stage B)  ]   | # todo 0
+[CI/Pact provider verification (Stage B)  ]   | # duration_ms 933.317584
+[CI/Pact provider verification (Stage B)  ]   ✅  Success - Main Regenerate contract (monolith -> Trips) [38.444733708s]
+[CI/Pact provider verification (Stage B)  ] ⭐ Run Main Regenerate contract (Trips -> Pricing)
+[CI/Pact provider verification (Stage B)  ]   🐳  docker exec cmd=[bash -e /var/run/act/workflow/3] user= workdir=services/trips
+[CI/Pact provider verification (Stage B)  ]   | npm warn deprecated inflight@1.0.6: This module is not supported, and leaks memory. Do not use it. Check out lru-cache if you want a good and tested way to coalesce async requests by a key value, which is much more comprehensive and powerful.
+[CI/Pact provider verification (Stage B)  ]   | npm warn deprecated rimraf@2.6.2: Rimraf versions prior to v4 are no longer supported
+[CI/Pact provider verification (Stage B)  ]   | npm warn deprecated supertest@7.0.0: Please upgrade to supertest v7.1.3+, see release notes at https://github.com/forwardemail/supertest/releases/tag/v7.1.3 - maintenance is supported by Forward Email @ https://forwardemail.net
+[CI/Pact provider verification (Stage B)  ]   | npm warn deprecated glob@8.1.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+[CI/Pact provider verification (Stage B)  ]   | npm warn deprecated glob@7.2.3: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+[CI/Pact provider verification (Stage B)  ]   | npm warn deprecated @opentelemetry/sdk-trace-node@1.30.1: Use @opentelemetry/sdk-trace package
+[CI/Pact provider verification (Stage B)  ]   | npm warn deprecated @opentelemetry/propagator-jaeger@1.30.1: Package no longer supported. See https://github.com/open-telemetry/opentelemetry-js/pull/7077
+[CI/Pact provider verification (Stage B)  ]   | npm warn deprecated superagent@9.0.2: Please upgrade to superagent v10.2.2+, see release notes at https://github.com/forwardemail/superagent/releases/tag/v10.2.2 - maintenance is supported by Forward Email @ https://forwardemail.net
+[CI/Pact provider verification (Stage B)  ]   | npm warn deprecated @opentelemetry/sdk-trace-base@1.30.1: Use @opentelemetry/sdk-trace package
+[CI/Pact provider verification (Stage B)  ]   | npm warn deprecated graphql@14.7.0: No longer supported; please update to a newer version. Details: https://github.com/graphql/graphql-js#version-support
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | added 338 packages, and audited 339 packages in 37s
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | 35 packages are looking for funding
+[CI/Pact provider verification (Stage B)  ]   |   run `npm fund` for details
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | 40 vulnerabilities (3 low, 24 moderate, 13 high)
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | To address issues that do not require attention, run:
+[CI/Pact provider verification (Stage B)  ]   |   npm audit fix
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | To address all issues (including breaking changes), run:
+[CI/Pact provider verification (Stage B)  ]   |   npm audit fix --force
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | Run `npm audit` for details.
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | > trips-service@1.0.0 test:pact
+[CI/Pact provider verification (Stage B)  ]   | > rm -f pacts/*.json && node --test pact/pricing-consumer.pact.js
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | TAP version 13
+[CI/Pact provider verification (Stage B)  ]   | # [06:18:04.800] [32mINFO[39m (185): [36m0.4.20: pact native library successfully found, and the correct version[39m
+[CI/Pact provider verification (Stage B)  ]   | # 2026-11-13T06:18:04.856303Z  INFO tokio-runtime-worker pact_mock_server::hyper_server: Received request POST /internal/locate
+[CI/Pact provider verification (Stage B)  ]   | # 2026-11-13T06:18:04.856390Z  INFO tokio-runtime-worker pact_matching: comparing to expected HTTP Request ( method: POST, path: /internal/locate, query: None, headers: Some({"Authorization": ["Bearer test-service-token"], "Content-Type": ["application/json"]}), body: Present(114 bytes, application/json) )
+[CI/Pact provider verification (Stage B)  ]   | # 2026-11-13T06:18:04.857925Z  INFO tokio-runtime-worker pact_mock_server::hyper_server: Request matched, sending response
+[CI/Pact provider verification (Stage B)  ]   | # Subtest: Trips -> Pricing: POST /internal/locate returns the fields Trips reads
+[CI/Pact provider verification (Stage B)  ]   | ok 1 - Trips -> Pricing: POST /internal/locate returns the fields Trips reads
+[CI/Pact provider verification (Stage B)  ]   |   ---
+[CI/Pact provider verification (Stage B)  ]   |   duration_ms: 60.096083
+[CI/Pact provider verification (Stage B)  ]   |   ...
+[CI/Pact provider verification (Stage B)  ]   | 1..1
+[CI/Pact provider verification (Stage B)  ]   | # tests 1
+[CI/Pact provider verification (Stage B)  ]   | # suites 0
+[CI/Pact provider verification (Stage B)  ]   | # pass 1
+[CI/Pact provider verification (Stage B)  ]   | # fail 0
+[CI/Pact provider verification (Stage B)  ]   | # cancelled 0
+[CI/Pact provider verification (Stage B)  ]   | # skipped 0
+[CI/Pact provider verification (Stage B)  ]   | # todo 0
+[CI/Pact provider verification (Stage B)  ]   | # duration_ms 1225.195167
+[CI/Pact provider verification (Stage B)  ]   ✅  Success - Main Regenerate contract (Trips -> Pricing) [38.37313175s]
+[CI/Pact provider verification (Stage B)  ] ⭐ Run Main Write .env for pact-verify.sh (only if missing)
+[CI/Pact provider verification (Stage B)  ]   🐳  docker exec cmd=[bash -e /var/run/act/workflow/4] user= workdir=
+[CI/Pact provider verification (Stage B)  ]   | .env already exists - leaving it untouched
+[CI/Pact provider verification (Stage B)  ]   ✅  Success - Main Write .env for pact-verify.sh (only if missing) [97.035959ms]
+[CI/Pact provider verification (Stage B)  ] ⭐ Run Main Run Pact provider verification (Stage B)
+[CI/Pact provider verification (Stage B)  ]   🐳  docker exec cmd=[bash -e /var/run/act/workflow/5] user= workdir=
+[CI/Pact provider verification (Stage B)  ]   | Pact Stage B - provider verification   2026-11-13 06:18:05   commit a9f6548
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | == bringing up only: trips trips-db pricing pricing-db keycloak
+[CI/Pact provider verification (Stage B)  ]   |  Container des428-area-e-trips-1 Running 
+[CI/Pact provider verification (Stage B)  ]   |  Container des428-area-e-trips-db-1 Running 
+[CI/Pact provider verification (Stage B)  ]   |  Container des428-area-e-pricing-1 Running 
+[CI/Pact provider verification (Stage B)  ]   |  Container des428-area-e-keycloak-1 Running 
+[CI/Pact provider verification (Stage B)  ]   |  Container des428-area-e-pricing-db-1 Running 
+[CI/Pact provider verification (Stage B)  ]   |  Container des428-area-e-trips-db-1 Waiting 
+[CI/Pact provider verification (Stage B)  ]   |  Container des428-area-e-pricing-db-1 Waiting 
+[CI/Pact provider verification (Stage B)  ]   |  Container des428-area-e-pricing-db-1 Healthy 
+[CI/Pact provider verification (Stage B)  ]   |  Container des428-area-e-pricing-1 Waiting 
+[CI/Pact provider verification (Stage B)  ]   |  Container des428-area-e-trips-db-1 Healthy 
+[CI/Pact provider verification (Stage B)  ]   |  Container des428-area-e-pricing-1 Healthy 
+[CI/Pact provider verification (Stage B)  ]   |    (gateway/monolith/rabbitmq/jaeger/prometheus/grafana deliberately NOT started)
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | == waiting for trips and pricing to report healthy (their own Dockerfile healthchecks)
+[CI/Pact provider verification (Stage B)  ]   |   trips healthy
+[CI/Pact provider verification (Stage B)  ]   |   pricing healthy
+[CI/Pact provider verification (Stage B)  ]   |   compose network: des428-area-e_default
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | == minting real service tokens from Keycloak (same recipe as scripts/beat3-auth-rejection.sh)
+[CI/Pact provider verification (Stage B)  ]   |   tokens minted (not shown)
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | == verifying: monolith -> Trips (GET /internal/trips/:id)
+[CI/Pact provider verification (Stage B)  ]   | 2026-11-13T06:18:10.328815Z  WARN ThreadId(11) pact_matching::metrics: 
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | Please note:
+[CI/Pact provider verification (Stage B)  ]   | We are tracking events anonymously to gather important usage statistics like Pact version and operating system. To disable tracking, set the 'PACT_DO_NOT_TRACK' environment variable to 'true'.
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | Verifying a pact between [1mmonolith[0m and [1mtrips[0m
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   |   a request for a requested trip (2ms loading, 338ms verification)
+[CI/Pact provider verification (Stage B)  ]   |      Given a trip in status requested exists
+[CI/Pact provider verification (Stage B)  ]   |     returns a response which
+[CI/Pact provider verification (Stage B)  ]   |       has status code [1m200[0m ([32mOK[0m)
+[CI/Pact provider verification (Stage B)  ]   |       includes headers
+[CI/Pact provider verification (Stage B)  ]   |         "[1mContent-Type[0m" with value "[1mapplication/json; charset=utf-8[0m" ([32mOK[0m)
+[CI/Pact provider verification (Stage B)  ]   |       has a matching body ([32mOK[0m)
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | Pact verification OK: trips
+[CI/Pact provider verification (Stage B)  ]   | PASS monolith -> Trips (GET /internal/trips/:id)
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | == verifying: Trips -> Pricing (POST /internal/locate)
+[CI/Pact provider verification (Stage B)  ]   | 2026-11-13T06:18:13.218704Z  WARN ThreadId(11) pact_matching::metrics: 
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | Please note:
+[CI/Pact provider verification (Stage B)  ]   | We are tracking events anonymously to gather important usage statistics like Pact version and operating system. To disable tracking, set the 'PACT_DO_NOT_TRACK' environment variable to 'true'.
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | Verifying a pact between [1mtrips[0m and [1mpricing[0m
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   |   a locate request for a new trip (3ms loading, 28ms verification)
+[CI/Pact provider verification (Stage B)  ]   |      Given zones and vehicle types are seeded
+[CI/Pact provider verification (Stage B)  ]   |     returns a response which
+[CI/Pact provider verification (Stage B)  ]   |       has status code [1m200[0m ([32mOK[0m)
+[CI/Pact provider verification (Stage B)  ]   |       includes headers
+[CI/Pact provider verification (Stage B)  ]   |         "[1mContent-Type[0m" with value "[1mapplication/json; charset=utf-8[0m" ([32mOK[0m)
+[CI/Pact provider verification (Stage B)  ]   |       has a matching body ([32mOK[0m)
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | Pact verification OK: pricing
+[CI/Pact provider verification (Stage B)  ]   | PASS Trips -> Pricing (POST /internal/locate)
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | RESULT  pass 2  fail 0
+[CI/Pact provider verification (Stage B)  ]   | 
+[CI/Pact provider verification (Stage B)  ]   | == stopping trips trips-db pricing pricing-db keycloak (freeing RAM, not touching volumes)
+[CI/Pact provider verification (Stage B)  ]   ✅  Success - Main Run Pact provider verification (Stage B) [8.764103041s]
+[CI/Pact provider verification (Stage B)  ] ⭐ Run Post Set up Node
+[CI/Pact provider verification (Stage B)  ]   🐳  docker exec cmd=[/opt/acttoolcache/node/24.22.2/arm64/bin/node /var/run/act/actions/actions-setup-node@v4.1.0/dist/cache-save/index.js] user= workdir=
+[CI/Pact provider verification (Stage B)  ]   | (node:473) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+[CI/Pact provider verification (Stage B)  ]   | (Use `node --trace-deprecation ...` to show where the warning was created)
+[CI/Pact provider verification (Stage B)  ]   ✅  Success - Post Set up Node [197.246667ms]
+[CI/Pact provider verification (Stage B)  ] ⭐ Run Complete job
+[CI/Pact provider verification (Stage B)  ] Cleaning up container for job Pact provider verification (Stage B)
+[CI/Pact provider verification (Stage B)  ]   ✅  Success - Complete job
+[CI/Pact provider verification (Stage B)  ] 🏁  Job succeeded

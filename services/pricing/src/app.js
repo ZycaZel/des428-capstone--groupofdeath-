@@ -13,6 +13,7 @@
 const express = require("express");
 const { randomUUID } = require("node:crypto");
 const { z } = require("zod");
+const { trace } = require("@opentelemetry/api");
 const db = require("./db");
 const fares = require("./fares");
 const { requireServiceToken } = require("./auth");
@@ -109,10 +110,12 @@ function buildApp() {
     res.on("finish", () => {
       if (process.env.NODE_ENV === "test") return;
       const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+      const span = trace.getActiveSpan();
       console.log(JSON.stringify({
         level: res.statusCode >= 500 ? "error" : "info",
         service: "pricing",
         requestId: req.id,
+        trace_id: span ? span.spanContext().traceId : undefined,
         method: req.method,
         path: req.path,
         status: res.statusCode,
