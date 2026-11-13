@@ -1,0 +1,12 @@
+== Keycloak-down test   2026-11-12 13:04:49   commit bea7c99
+-- 1. Keycloak up: sign in, use the token
+  login:            200
+  GET /trips (Trips verifies): 200
+  GET /riders/me (monolith):   200
+-- 2. stop Keycloak
+  existing token, GET /trips:      200
+  existing token, GET /riders/me:  200
+  new login:                       503  {"error":"internal server error","requestId":"36dc9f62da2323c778b49c40b438e02c"}
+  public price list:               200
+-- 3. start Keycloak again
+  new login after recovery:        200
