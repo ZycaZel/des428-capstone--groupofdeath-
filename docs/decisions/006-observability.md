@@ -31,7 +31,9 @@ real service.
   (`docs/evidence/pact-verify-20261113-0205.txt`), and again after the merge: `RESULT pass 2 fail 0`
   (`docs/evidence/pact-verify-20261114-0120.txt`).
 - CI under `act`, native arm64: pact-consumer 1:40; pact-verify 2:44 with the stack already running
-  (`docs/evidence/act-pact-verify-20261113-1321.log`). Not measured: time on a GitHub-hosted runner.
+  (`docs/evidence/act-pact-verify-20261113-1321.log`). On GitHub (run #5, commit a019fb9): all three
+  checks green, 3m33s for the whole run. Runs #1 to #4 failed first on empty client secrets, then on a
+  missing `GRAFANA_ADMIN_PASSWORD` in the CI-generated `.env`.
 - Clean boot baselines after merging `origin/main` (53918a5) into this branch: pricing 15/0, trips 34/0,
   monolith 41/0, e2e 5/0 (4/1 before the merge), beat2 16/0, beat3 29/0 (27 before the merge),
   bola-scan 21/0, beat4 11/0.
@@ -85,8 +87,8 @@ real service.
   trip.
 - trips-test showed 28/6 after two pact-verify runs on a long-lived DB; a clean boot gave 34/0. The cause
   was not isolated.
-- GitHub Secrets `MONOLITH_CLIENT_SECRET` and `TRIPS_CLIENT_SECRET` must be set for `pact-verify` to
-  pass on GitHub.
+- On GitHub, `pact-verify` uses throwaway client secrets generated per run (masked in the log) unless the
+  repo defines `MONOLITH_CLIENT_SECRET` and `TRIPS_CLIENT_SECRET`; it does not exercise real ones.
 
 ## How this was built
 
