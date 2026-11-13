@@ -125,5 +125,10 @@ else
   echo "SKIP could not create a trip for rider A: $(echo "$TRIP" | head -c 400)"
 fi
 
+echo; echo "== 7. Public ratings: the reputation yes, the trips and people no (BOLA fix)"
+CODE7=$(curl -s -o /tmp/beat3.body -w "%{http_code}" "$GW/drivers/1/ratings")
+check "anonymous reads driver 1's ratings"                 200 "$CODE7"
+check "  ... and sees no trip_id, rider_id or exact time"  0 "$(python3 -c 'import json; d=json.load(open("/tmp/beat3.body")); print(sum(1 for x in d if "trip_id" in x or "rider_id" in x or "created_at" in x))')"
+
 echo; echo "RESULT  pass $PASS  fail $FAIL"
 [ "$FAIL" -eq 0 ]
