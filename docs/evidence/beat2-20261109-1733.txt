@@ -1,0 +1,30 @@
+Beat 2 - failure recovery   2026-11-09 17:33:19   commit 8dd0d43
+
+== 1. lost-reply: the settlement is saved, then the answer is lost
+   trip 7020 enroute, driver balance 45351
+PASS complete answers (Trips retried with the same key)         expect 200        got 200
+PASS trip status                                                expect completed  got completed
+PASS driver credited exactly once (balance delta)               expect 10191      got 10191
+PASS fault fired                                                expect 1          got 1
+PASS real settlement writes for trip 7020                       expect 1          got 1
+
+== 2. slow-reply: the settlement is saved, the answer comes after the 2 s timeout
+   trip 7021 enroute, driver balance 55542
+PASS complete answers (Trips timed out, retried with the same key) expect 200        got 200
+PASS took at least the 2 s timeout (ms)                         expect >=2000     got 2097
+PASS driver credited exactly once (balance delta)               expect 10191      got 10191
+PASS real settlement writes for trip 7021                       expect 1          got 1
+
+== 3. down: settlements answer 503 for 8 s, nothing is saved
+   trip 7022 enroute, driver balance 65733
+PASS complete fails while down (in-call retries gave up)        expect 503        got 503
+PASS trip not completed yet                                     expect enroute    got enroute
+PASS nothing saved while down                                   expect 0          got 0
+   nobody retries by hand now; waiting for the saga sweep (up to 60 s)...
+PASS trip completed by the saga sweep                           expect completed  got completed
+   recovered 12 s after the failed request
+PASS repeating complete returns the same settlement             expect 200        got 200
+PASS driver credited exactly once (balance delta)               expect 10191      got 10191
+PASS real settlement writes for trip 7022                       expect 1          got 1
+
+RESULT  pass 16  fail 0

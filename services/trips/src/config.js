@@ -26,10 +26,15 @@ module.exports = Object.freeze({
   pricingUrl: process.env.PRICING_URL || "http://localhost:3003",
   monolithUrl: process.env.MONOLITH_URL || "http://localhost:8080",
   httpTimeoutMs: Number(process.env.HTTP_TIMEOUT_MS || 2000),
+  // Area D: retries for calls that are safe to repeat (GET, or a write with an Idempotency-Key).
+  httpRetries: Number(process.env.HTTP_RETRIES || 2),
+  httpRetryBaseMs: Number(process.env.HTTP_RETRY_BASE_MS || 100),
   firstTripId: 7001, // same deterministic first id as the monolith
   schedulerIntervalMs: Number(process.env.SCHEDULER_INTERVAL_MS || 1000),
   schedulerAutostart:
     process.env.SCHEDULER_AUTOSTART != null ? process.env.SCHEDULER_AUTOSTART === "true" : NODE_ENV !== "test",
   // Lets the end-to-end tests wipe this service's tables between files. NEVER on in production.
   enableTestReset: process.env.ENABLE_TEST_RESET === "true",
+  // Area D: fault/race hooks for the failure demo and the race test (off unless "true").
+  enableFaultSwitches: process.env.ENABLE_FAULT_SWITCHES === "true",
 });
