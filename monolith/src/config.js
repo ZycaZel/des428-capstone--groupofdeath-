@@ -10,7 +10,6 @@ const config = Object.freeze({
   nodeEnv: NODE_ENV,
   isTest: NODE_ENV === "test",
   port: parseInt(process.env.PORT, 10) || 8080,
-  jwtSecret: process.env.JWT_SECRET || "dev secret - do not use in production",
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || "12h",
   dbPath:
     process.env.DB_PATH ||
@@ -32,10 +31,26 @@ const config = Object.freeze({
   // httpOnly cookie the EJS UI stores its JWT in. The JSON API is unaffected — it still uses
   // Authorization: Bearer. authenticate() reads Bearer first, this cookie second.
   cookieName: process.env.COOKIE_NAME || "ride_token",
+  // Area B: Secure cookies are only sent back over HTTPS. Default: Secure in production (behind TLS).
+  // docker-compose serves plain http, so it sets COOKIE_SECURE=false; set it to true behind TLS.
+  cookieSecure: process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === "true" : NODE_ENV === "production",
   // Pricing is no longer a module in this process: it is its own service (services/pricing),
   // reached over HTTP. These say where it is and how long we wait for it.
   pricingUrl: process.env.PRICING_URL || "http://localhost:3003",
   pricingTimeoutMs: parseInt(process.env.PRICING_TIMEOUT_MS, 10) || 2000,
+  // Area B: the monolith's own identity in Keycloak (client "monolith"), for service-to-service calls.
+  keycloakTokenUrl:
+    process.env.KEYCLOAK_TOKEN_URL || "http://localhost:8081/realms/bangkok-ride/protocol/openid-connect/token",
+  keycloakClientId: process.env.KEYCLOAK_CLIENT_ID || "monolith",
+  keycloakClientSecret: process.env.KEYCLOAK_CLIENT_SECRET || "",
+  keycloakIssuer: process.env.KEYCLOAK_ISSUER || "http://localhost:8081/realms/bangkok-ride",
+  keycloakJwksUrl:
+    process.env.KEYCLOAK_JWKS_URL || "http://localhost:8081/realms/bangkok-ride/protocol/openid-connect/certs",
+  keycloakAdminUrl: process.env.KEYCLOAK_ADMIN_URL || "http://localhost:8081/admin/realms/bangkok-ride",
+  keycloakTimeoutMs: parseInt(process.env.KEYCLOAK_TIMEOUT_MS, 10) || 3000,
+  // Area B: who may call /internal/* (service tokens only, aud=monolith-api).
+  internalAudience: process.env.INTERNAL_AUDIENCE || "monolith-api",
+  internalAllowedCallers: (process.env.INTERNAL_ALLOWED_CALLERS || "trips-service").split(",").map((c) => c.trim()),
   // Trips (+ bidding, scheduled rides) is its own service too (services/trips).
   tripsUrl: process.env.TRIPS_URL || "http://localhost:3001",
   tripsTimeoutMs: parseInt(process.env.TRIPS_TIMEOUT_MS, 10) || 5000,

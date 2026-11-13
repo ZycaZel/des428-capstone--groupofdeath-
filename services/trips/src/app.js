@@ -22,6 +22,7 @@ const db = require("./db");
 const service = require("./service");
 const repo = require("./repository");
 const { authenticate, requireRider, requireDriver } = require("./auth");
+const { requireServiceToken } = require("./serviceAuth");
 const { AppError, BadRequestError, NotFoundError } = require("./errors");
 
 // ---- validation (copied from the monolith's route files) -------------------------------------
@@ -188,6 +189,8 @@ function buildApp() {
   }));
 
   // ---- internal (service-to-service) ----
+  // Area B: nginx hides /internal/ from outside, AND every call must carry the monolith's service token.
+  app.use("/internal", requireServiceToken);
   app.get("/internal/trips/:id", h(async (req, res) => {
     const trip = await repo.findById(db.pool, parseId(req.params.id, "trip id"));
     if (!trip) throw new NotFoundError("trip not found");

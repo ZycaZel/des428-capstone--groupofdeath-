@@ -4,7 +4,29 @@
 const config = require("../config");
 const { callJson } = require("./http");
 
-const call = (method, path, body, requestId) => callJson("pricing", config.pricingUrl, method, path, body, requestId);
+const { createServiceTokenSource } = require("./serviceToken");
+const { UnavailableError } = require("../errors");
+
+// Area B: Trips calls Pricing as itself (Keycloak client "trips-service", aud=pricing-api).
+const serviceToken = createServiceTokenSource({ ...config.serviceClient, timeoutMs: config.httpTimeoutMs });
+
+async function call(method, path, body, requestId) {
+  let token;
+  try {
+    token = await serviceToken();
+  } catch (err) {
+    console.error(JSON.stringify({ level: "error", service: "trips", msg: "could not get a service token from Keycloak", requestId, err: err.message }));
+    throw new UnavailableError("pricing service unavailable");
+  }
+  try {
+    return await callJson("pricing", config.pricingUrl, method, path, body, requestId, token);
+  } catch (err) {
+    if (err.tokenRejected === undefined) throw err;
+    // Our cached token was refused (e.g. Keycloak restarted with new keys): get a fresh one, try once more.
+    serviceToken.invalidate();
+    return callJson("pricing", config.pricingUrl, method, path, body, requestId, await serviceToken());
+  }
+}
 
 // Distance (unrounded), zone id and vehicle-type id for a new trip. 400 on an unknown vehicle_type.
 function locate(input, requestId) {

@@ -1,0 +1,37 @@
+﻿
+== Setup: a new rider and the seeded driver
+rider saga-demo-d94deef8-e4f8-472e-9d7e-099777270ac5@example.com, driver kiat@example.com
+
+== Trip: request -> accept -> start
+trip 7060 is enroute; driver balance before: 30573
+
+== Failure: freeze the monolith, then the driver completes the trip
+complete -> HTTP 503  (expected an error: the monolith is unavailable)
+saga as left by the failed request:
+ trip_id |  state  | attempts |          last_error          |        updated_at        
+---------+---------+----------+------------------------------+--------------------------
+    7060 | started |        1 | monolith service unavailable | 2026-11-07T10:48:35.685Z
+(1 row)
+
+
+== Recovery: unfreeze the monolith. Nobody retries by hand from here on.
+  + 2s  saga state: started
+  + 4s  saga state: started
+  + 7s  saga state: started
+  + 9s  saga state: started
+  +11s  saga state: started
+  +13s  saga state: started
+  +16s  saga state: completed
+ trip_id |   state   | attempts | last_error |        updated_at        
+---------+-----------+----------+------------+--------------------------
+    7060 | completed |        1 |            | 2026-11-07T10:48:50.080Z
+(1 row)
+
+
+== Check: trip completed, driver credited exactly once, a retry gets the same answer
+trip status:              completed
+payment id (retry):       12
+driver earning per trip:  10191
+driver balance change:    10191
+
+PASS: the saga finished on its own after the outage, and money moved exactly once.

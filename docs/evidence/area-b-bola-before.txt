@@ -1,0 +1,398 @@
+ Image des428-capstone--groupofdeath--pricing Building 
+ Image des428-capstone--groupofdeath--monolith Building 
+ Image des428-capstone--groupofdeath--trips Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.79kB done
+#1 DONE 0.0s
+
+#2 [monolith internal] load build definition from Dockerfile
+#2 transferring dockerfile: 2.44kB done
+#2 DONE 0.0s
+
+#3 [trips internal] load build definition from Dockerfile
+#3 transferring dockerfile: 730B done
+#3 DONE 0.0s
+
+#4 [pricing internal] load build definition from Dockerfile
+#4 transferring dockerfile: 738B done
+#4 DONE 0.0s
+
+#5 [trips internal] load metadata for docker.io/library/node:20-slim
+#5 DONE 0.0s
+
+#6 [trips internal] load .dockerignore
+#6 transferring context: 53B done
+#6 DONE 0.0s
+
+#7 [pricing internal] load .dockerignore
+#7 transferring context: 53B done
+#7 DONE 0.0s
+
+#8 [trips internal] load build context
+#8 transferring context: 558B done
+#8 DONE 0.0s
+
+#9 [pricing internal] load build context
+#9 transferring context: 212B done
+#9 DONE 0.0s
+
+#10 [pricing runtime 1/5] FROM docker.io/library/node:20-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0
+#10 resolve docker.io/library/node:20-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0
+#10 resolve docker.io/library/node:20-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0 0.0s done
+#10 DONE 0.0s
+
+#11 [pricing runtime 3/5] COPY package.json ./
+#11 CACHED
+
+#12 [pricing runtime 4/5] RUN npm install --omit=dev
+#12 CACHED
+
+#13 [pricing runtime 5/5] COPY src ./src
+#13 CACHED
+
+#14 [trips runtime 3/5] COPY package.json ./
+#14 CACHED
+
+#15 [pricing runtime 2/5] WORKDIR /app
+#15 CACHED
+
+#16 [trips runtime 4/5] RUN npm install --omit=dev
+#16 CACHED
+
+#17 [trips runtime 5/5] COPY src ./src
+#17 CACHED
+
+#18 [trips] exporting to image
+#18 exporting layers done
+#18 exporting manifest sha256:d50ca5c6cf2526f0111b44b4bdd7f7e5266c3b765e72277ec868f6533125eb62 done
+#18 exporting config sha256:8cec095f4acdac4e6ee1d5737eb33970f888580d14bab635a2345bdac0b80430 done
+#18 exporting attestation manifest sha256:e3bcbf6ce01d1296fd6301c6d08f52aaf461dac47659c661159139a8ac90b2d6 0.0s done
+#18 exporting manifest list sha256:21122fa68083e3f5cbf5561f24c794deb3b9faec84754f1274f976ae09252017 0.0s done
+#18 naming to docker.io/library/des428-capstone--groupofdeath--trips:latest done
+#18 unpacking to docker.io/library/des428-capstone--groupofdeath--trips:latest done
+#18 DONE 0.1s
+
+#19 [pricing] exporting to image
+#19 exporting layers done
+#19 exporting manifest sha256:a49f941bd0c4737349d61bacb06ce350efaed9458f5c2b1b449868f9f4f2b11c done
+#19 exporting config sha256:37dfce978cecf80f66460568bdd8b24db4d4ea4d753e17dffd9e051fa1ec28ce done
+#19 exporting attestation manifest sha256:69ef0fd89d9f83f6ff3be832583b15abb7edd367a00c4b80234606772b6641ce 0.0s done
+#19 exporting manifest list sha256:14b405116ed9a21089318ffd2cbea604b31c0a4fd124175a2245cf038b1b89ff 0.0s done
+#19 naming to docker.io/library/des428-capstone--groupofdeath--pricing:latest done
+#19 unpacking to docker.io/library/des428-capstone--groupofdeath--pricing:latest done
+#19 DONE 0.1s
+
+#20 [monolith] resolve image config for docker-image://docker.io/docker/dockerfile:1
+#20 ...
+
+#21 [trips] resolving provenance for metadata file
+#21 DONE 0.0s
+
+#22 [pricing] resolving provenance for metadata file
+#22 DONE 0.0s
+
+#20 [monolith] resolve image config for docker-image://docker.io/docker/dockerfile:1
+#20 DONE 1.0s
+
+#23 [monolith] docker-image://docker.io/docker/dockerfile:1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e
+#23 resolve docker.io/docker/dockerfile:1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e 0.0s done
+#23 CACHED
+
+#5 [monolith internal] load metadata for docker.io/library/node:20-slim
+#5 DONE 1.0s
+
+#24 [monolith internal] load .dockerignore
+#24 transferring context: 175B done
+#24 DONE 0.0s
+
+#10 [monolith prod-deps 1/5] FROM docker.io/library/node:20-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0
+#10 resolve docker.io/library/node:20-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0 0.0s done
+#10 DONE 0.0s
+
+#25 [monolith internal] load build context
+#25 transferring context: 4.32kB done
+#25 DONE 0.0s
+
+#26 [monolith prod-deps 5/5] RUN npm install --omit=dev
+#26 CACHED
+
+#27 [monolith prod-deps 2/5] RUN apt-get update   && apt-get install -y --no-install-recommends python3 make g++   && rm -rf /var/lib/apt/lists/*
+#27 CACHED
+
+#28 [monolith prod-deps 4/5] COPY package.json package-lock.json* ./
+#28 CACHED
+
+#29 [monolith runtime 5/9] COPY package.json ./
+#29 CACHED
+
+#30 [monolith runtime 2/9] RUN groupadd --system --gid 1001 bangkokride   && useradd --system --uid 1001 --gid bangkokride bangkokride
+#30 CACHED
+
+#31 [monolith runtime 8/9] COPY public ./public
+#31 CACHED
+
+#32 [monolith prod-deps 3/5] WORKDIR /app
+#32 CACHED
+
+#33 [monolith runtime 6/9] COPY src ./src
+#33 CACHED
+
+#34 [monolith runtime 3/9] WORKDIR /app
+#34 CACHED
+
+#35 [monolith runtime 4/9] COPY --from=prod-deps /app/node_modules ./node_modules
+#35 CACHED
+
+#36 [monolith runtime 7/9] COPY views ./views
+#36 CACHED
+
+#37 [monolith runtime 9/9] RUN mkdir -p /app/data && chown -R bangkokride:bangkokride /app
+#37 CACHED
+
+#38 [monolith] exporting to image
+#38 exporting layers done
+#38 exporting manifest sha256:398c24750883954aa1058252a6ed16088d7a35c0063f3535c4b56ffb82ef11e3 done
+#38 exporting config sha256:6e4293aeaeaed2c875d6a31baf04bbb78abc33c37f00b15dd604d3bf6041dacd done
+#38 exporting attestation manifest sha256:8da87d78852d6bd3b0b923fda006c1059c3f9c7c5f4b30882ae3b2dcd1aa84b3 done
+#38 exporting manifest list sha256:ac0b0f3836b10922b4b6ee210b9766de35276b0c1ce4482a75c0e36cbc8f02a3 done
+#38 naming to docker.io/library/des428-capstone--groupofdeath--monolith:latest done
+#38 unpacking to docker.io/library/des428-capstone--groupofdeath--monolith:latest done
+#38 DONE 0.0s
+
+#39 [monolith] resolving provenance for metadata file
+#39 DONE 0.0s
+ Image des428-capstone--groupofdeath--trips Built 
+ Image des428-capstone--groupofdeath--monolith Built 
+ Image des428-capstone--groupofdeath--pricing Built 
+ Container des428-capstone--groupofdeath--pricing-db-1 Running 
+ Container des428-capstone--groupofdeath--monolith-1 Running 
+ Container des428-capstone--groupofdeath--pricing-1 Running 
+ Container des428-capstone--groupofdeath--trips-1 Running 
+ Container des428-capstone--groupofdeath--trips-db-1 Running 
+ Container des428-capstone--groupofdeath--pricing-db-1 Waiting 
+ Container des428-capstone--groupofdeath--pricing-db-1 Healthy 
+ Container des428-capstone--groupofdeath--trips-db-1 Waiting 
+ Container des428-capstone--groupofdeath--pricing-1 Waiting 
+ Container des428-capstone--groupofdeath--pricing-1 Healthy 
+ Container des428-capstone--groupofdeath--trips-db-1 Healthy 
+ Container des428-capstone--groupofdeath--pricing-1 Waiting 
+ Container des428-capstone--groupofdeath--trips-1 Waiting 
+ Container des428-capstone--groupofdeath--pricing-1 Healthy 
+ Container des428-capstone--groupofdeath--trips-1 Healthy 
+ Image des428-capstone--groupofdeath--trips-test Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 2.32kB done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 730B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/node:20-slim
+#3 DONE 0.0s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 53B done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 23.32kB done
+#5 DONE 0.0s
+
+#6 [test 1/6] FROM docker.io/library/node:20-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0
+#6 resolve docker.io/library/node:20-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0 0.0s done
+#6 DONE 0.0s
+
+#7 [test 2/6] WORKDIR /app
+#7 CACHED
+
+#8 [test 3/6] COPY package.json ./
+#8 CACHED
+
+#9 [test 4/6] RUN npm install
+#9 CACHED
+
+#10 [test 5/6] COPY src ./src
+#10 CACHED
+
+#11 [test 6/6] COPY test ./test
+#11 DONE 0.1s
+
+#12 exporting to image
+#12 exporting layers 0.1s done
+#12 exporting manifest sha256:3fadc75b9443e92ecf8e1e0f0cf33f39346ecb3f2096134fe39606af30c7abd6 done
+#12 exporting config sha256:a1d2921b38abc3eb0540bc29c8c0ffc9777825245359692c43041cf122e79537 done
+#12 exporting attestation manifest sha256:ad89ae859b50da85fd6453b394faa08ef28964f77757b7b849658d93d5aedf4b done
+#12 exporting manifest list sha256:051f54abf3b0507ba9ce4a0a843de5119be78d30720464b17331c4bc3ee9b9e0
+#12 exporting manifest list sha256:051f54abf3b0507ba9ce4a0a843de5119be78d30720464b17331c4bc3ee9b9e0 done
+#12 naming to docker.io/library/des428-capstone--groupofdeath--trips-test:latest done
+#12 unpacking to docker.io/library/des428-capstone--groupofdeath--trips-test:latest 0.0s done
+#12 DONE 0.1s
+
+#13 resolving provenance for metadata file
+#13 DONE 0.0s
+ Image des428-capstone--groupofdeath--trips-test Built 
+ Container des428-capstone--groupofdeath--monolith-1 Waiting 
+ Container des428-capstone--groupofdeath--trips-1 Waiting 
+ Container des428-capstone--groupofdeath--trips-1 Healthy 
+ Container des428-capstone--groupofdeath--monolith-1 Healthy 
+ Container des428-capstone--groupofdeath--trips-test-run-528d7af6249a Creating 
+ Container des428-capstone--groupofdeath--trips-test-run-528d7af6249a Created 
+
+> trips-service@1.0.0 test
+> node --test --test-concurrency=1
+
+TAP version 13
+# Subtest: trip lifecycle (ported from the monolith's test/trips.test.js)
+    # Subtest: setup
+    ok 1 - setup
+      ---
+      duration_ms: 630.61917
+      ...
+    # Subtest: GET /trips requires auth
+    ok 2 - GET /trips requires auth
+      ---
+      duration_ms: 2.821773
+      ...
+    # Subtest: requesting a trip: 201, Location header, ids start at 7001
+    ok 3 - requesting a trip: 201, Location header, ids start at 7001
+      ---
+      duration_ms: 33.169013
+      ...
+    # Subtest: validation: missing dropoff -> 400 with details; malformed JSON -> 400
+    ok 4 - validation: missing dropoff -> 400 with details; malformed JSON -> 400
+      ---
+      duration_ms: 2.787772
+      ...
+    # Subtest: unknown vehicle class -> 400 (Pricing says so)
+    ok 5 - unknown vehicle class -> 400 (Pricing says so)
+      ---
+      duration_ms: 3.30236
+      ...
+    # Subtest: idempotent request: same Idempotency-Key returns the same trip, no duplicate
+    ok 6 - idempotent request: same Idempotency-Key returns the same trip, no duplicate
+      ---
+      duration_ms: 14.140404
+      ...
+    # Subtest: driver accept is a lost-update race: exactly one 200, one 409
+    ok 7 - driver accept is a lost-update race: exactly one 200, one 409
+      ---
+      duration_ms: 20.057992
+      ...
+    # Subtest: idempotent accept replays; a second driver still gets 409
+    ok 8 - idempotent accept replays; a second driver still gets 409
+      ---
+      duration_ms: 13.724192
+      ...
+    # Subtest: start -> complete: fare charged in the monolith, driver credited, event recorded
+    ok 9 - start -> complete: fare charged in the monolith, driver credited, event recorded
+      ---
+      duration_ms: 18.531938
+      ...
+    # Subtest: cancel: a requested trip with no charge -> cancelled, nothing refunded
+    ok 10 - cancel: a requested trip with no charge -> cancelled, nothing refunded
+      ---
+      duration_ms: 7.771145
+      ...
+    # Subtest: cancel: a matched trip that was already charged is refunded to the rider's wallet
+    ok 11 - cancel: a matched trip that was already charged is refunded to the rider's wallet
+      ---
+      duration_ms: 85.516845
+      ...
+    # Subtest: cancel is illegal once a trip is completed -> 409
+    ok 12 - cancel is illegal once a trip is completed -> 409
+      ---
+      duration_ms: 1.220843
+      ...
+    # Subtest: GET /trips is paginated with X-Total-Count / X-Page
+    ok 13 - GET /trips is paginated with X-Total-Count / X-Page
+      ---
+      duration_ms: 1.47597
+      ...
+    # Subtest: GET /trips/:id is participant-only
+    ok 14 - GET /trips/:id is participant-only
+      ---
+      duration_ms: 3.299276
+      ...
+    1..14
+ok 1 - trip lifecycle (ported from the monolith's test/trips.test.js)
+  ---
+  duration_ms: 998.730548
+  ...
+# Subtest: two concurrent accepts of different bids yield exactly one winner
+ok 2 - two concurrent accepts of different bids yield exactly one winner
+  ---
+  duration_ms: 447.661468
+  ...
+# Subtest: accept-vs-withdraw on one bid: exactly one side wins
+ok 3 - accept-vs-withdraw on one bid: exactly one side wins
+  ---
+  duration_ms: 303.11803
+  ...
+# Subtest: bids: duplicate 409, over max fare 400, unapproved driver 403
+ok 4 - bids: duplicate 409, over max fare 400, unapproved driver 403
+  ---
+  duration_ms: 587.525827
+  ...
+# Subtest: an unapproved driver is 403 on accept
+ok 5 - an unapproved driver is 403 on accept
+  ---
+  duration_ms: 291.075809
+  ...
+# Subtest: a completed bidding trip charges the winning bid
+ok 6 - a completed bidding trip charges the winning bid
+  ---
+  duration_ms: 303.957286
+  ...
+# Subtest: scheduled rides: wait, manual dispatch, sweeper, past time rejected
+ok 7 - scheduled rides: wait, manual dispatch, sweeper, past time rejected
+  ---
+  duration_ms: 310.875425
+  ...
+# Subtest: responses carry the X-Request-Id they were given
+ok 8 - responses carry the X-Request-Id they were given
+  ---
+  duration_ms: 144.230477
+  ...
+# Subtest: Area B: monolith /internal refuses anything but a valid trips-service token
+ok 9 - Area B: monolith /internal refuses anything but a valid trips-service token
+  ---
+  duration_ms: 143.632931
+  ...
+# Subtest: Area B: Trips /internal accepts only the monolith's service token
+ok 10 - Area B: Trips /internal accepts only the monolith's service token
+  ---
+  duration_ms: 144.853316
+  ...
+# Subtest: Area B BOLA: a driver's public ratings do not reveal trips or riders to strangers
+not ok 11 - Area B BOLA: a driver's public ratings do not reveal trips or riders to strangers
+  ---
+  duration_ms: 462.622545
+  location: '/app/test/trips.e2e.test.js:381:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    anonymous must not see trip_id
+    
+    true !== false
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  actual: true
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/app/test/trips.e2e.test.js:401:18)
+    process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    async Test.run (node:internal/test_runner/test:797:9)
+    async Test.processPendingSubtests (node:internal/test_runner/test:526:7)
+  ...
+1..11
+# tests 25
+# suites 0
+# pass 24
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4354.552962
+

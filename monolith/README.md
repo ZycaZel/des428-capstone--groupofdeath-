@@ -22,6 +22,12 @@ you are talking to the exact same process a `curl` hits. The browser authenticat
 JWT the API uses, carried in an httpOnly `ride_token` cookie; `authenticate` reads `Authorization:
 Bearer` first and the cookie second, so API clients and every existing test are unaffected.
 
+> **Migration note (Area B):** this process no longer signs tokens. Sign-in checks the stored password,
+> then returns Keycloak tokens (RS256, 5-minute access token + `refresh_token`); the browser keeps them
+> in the httpOnly `ride_token` and `ride_token_refresh` cookies and is refreshed transparently. Every
+> request is verified against Keycloak's public keys, and `/internal/*` needs the Trips service's own
+> token. See `docs/decisions/004-keycloak-identity.md`.
+
 That single-process property is deliberate: it is the thing the migration unit later pulls apart.
 The more the one process does — UI, API, money, reputation, an outbox relay — the more visible the
 seams become.

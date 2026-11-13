@@ -45,7 +45,13 @@ function listAddresses(riderId) {
     .all(riderId);
 }
 
+// Area B: undo a registration whose Keycloak account could not be created (compensating action).
+function deleteById(id) {
+  return getDb().prepare("DELETE FROM riders WHERE id = ?").run(id);
+}
+
 module.exports = {
+  deleteById,
   insertRider,
   findByEmail,
   findById,

@@ -1,4 +1,5 @@
 "use strict";
+const { internalAuthHeader } = require("./support-internal-auth"); // Area B
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
@@ -41,7 +42,7 @@ test("a non-admin token hitting /admin/* is 401", async () => {
 // GET /internal/drivers/:id. These tests check the answer we give it; the 403s are checked in
 // services/trips/test (end to end).
 function gate(driverId) {
-  return request(app).get(`/internal/drivers/${driverId}`);
+  return request(app).get(`/internal/drivers/${driverId}`).set(internalAuthHeader());
 }
 
 test("an unapproved driver reads as pending to Trips; admin approval flips the gate", async () => {

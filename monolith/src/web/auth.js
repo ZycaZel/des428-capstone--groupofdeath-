@@ -9,6 +9,8 @@ const accountsService = require("../modules/accounts/service");
 const driversService = require("../modules/drivers/service");
 const vehiclesService = require("../modules/vehicles/service");
 const { setAuthCookie, clearAuthCookie, flashRedirect } = require("./helpers");
+const keycloak = require("../clients/keycloak");
+const { REFRESH_COOKIE } = require("../middleware/auth");
 
 const router = express.Router();
 
@@ -23,13 +25,13 @@ router.get("/login", (req, res) => {
   res.render("login", { title: "Sign in", next: safeNext(req.query.next, "/my/trips") });
 });
 
-router.post("/login", (req, res, next) => {
+router.post("/login", async (req, res, next) => {
   try {
-    const { token } = accountsService.login({
+    const tokens = await accountsService.login({
       email: req.body.email,
       password: req.body.password,
     });
-    setAuthCookie(res, token);
+    setAuthCookie(res, tokens);
     return flashRedirect(res, safeNext(req.body.next, "/my/trips"), {
       type: "success",
       message: "Signed in",
@@ -43,7 +45,7 @@ router.get("/register", (_req, res) => {
   res.render("register", { title: "Create a rider account" });
 });
 
-router.post("/register", (req, res) => {
+router.post("/register", async (req, res) => {
   const { email, password, name, phone } = req.body;
   if (!email || !password || password.length < 8 || !name) {
     return flashRedirect(res, "/register", {
@@ -52,16 +54,19 @@ router.post("/register", (req, res) => {
     });
   }
   try {
-    accountsService.register({ email, password, name, phone: phone || undefined });
-    const { token } = accountsService.login({ email, password });
-    setAuthCookie(res, token);
+    await accountsService.register({ email, password, name, phone: phone || undefined });
+    const tokens = await accountsService.login({ email, password });
+    setAuthCookie(res, tokens);
     return flashRedirect(res, "/my/trips", { type: "success", message: "Welcome to Bangkok Ride" });
   } catch (err) {
     return flashRedirect(res, "/register", { type: "error", message: err.message });
   }
 });
 
-router.post("/logout", (_req, res) => {
+router.post("/logout", async (req, res) => {
+  // Area B: end the Keycloak session too, so the refresh token is dead after sign-out (best effort).
+  const refresh = req.cookies ? req.cookies[REFRESH_COOKIE] : undefined;
+  if (refresh) await keycloak.logout(refresh).catch(() => {});
   clearAuthCookie(res);
   return flashRedirect(res, "/", { type: "success", message: "Signed out" });
 });
@@ -71,13 +76,13 @@ router.get("/driver/login", (req, res) => {
   res.render("driver_login", { title: "Driver sign in", next: safeNext(req.query.next, "/driver") });
 });
 
-router.post("/driver/login", (req, res) => {
+router.post("/driver/login", async (req, res) => {
   try {
-    const { token } = driversService.login({
+    const tokens = await driversService.login({
       email: req.body.email,
       password: req.body.password,
     });
-    setAuthCookie(res, token);
+    setAuthCookie(res, tokens);
     return flashRedirect(res, safeNext(req.body.next, "/driver"), {
       type: "success",
       message: "Signed in",
@@ -97,7 +102,7 @@ router.get("/driver/register", (_req, res) => {
   });
 });
 
-router.post("/driver/register", (req, res) => {
+router.post("/driver/register", async (req, res) => {
   const { email, password, name, vehicle_plate, vehicle_model, vehicle_type } = req.body;
   if (!email || !password || password.length < 8 || !name || !vehicle_plate || !vehicle_model) {
     return flashRedirect(res, "/driver/register", {
@@ -106,9 +111,9 @@ router.post("/driver/register", (req, res) => {
     });
   }
   try {
-    driversService.register({ email, password, name, vehicle_plate, vehicle_model, vehicle_type });
-    const { token } = driversService.login({ email, password });
-    setAuthCookie(res, token);
+    await driversService.register({ email, password, name, vehicle_plate, vehicle_model, vehicle_type });
+    const tokens = await driversService.login({ email, password });
+    setAuthCookie(res, tokens);
     return flashRedirect(res, "/driver/documents", {
       type: "success",
       message: "Account created — upload your documents to get approved",
