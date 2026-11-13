@@ -59,7 +59,8 @@ docker compose run --rm monolith-test    # the monolith's own suite (prices trip
 | Script | Shows | Expected |
 |---|---|---|
 | `bash scripts/beat2-failure-recovery.sh` | the settlement call survives three injected failures (reply lost after the write, reply slower than the timeout, settlements down for 8 s): each trip completes and the driver is credited once | last line `RESULT  pass 16  fail 0` (about 40 s). Saved runs: `docs/evidence/beat2-*.txt` |
-| `bash scripts/beat3-auth-rejection.sh` | every service refuses bad tokens itself: no token, tampered signature, HS256 forgery, a real expired token, wrong audience, a user token on `/internal`, another rider's trip | last line `RESULT  pass 27  fail 0` (about 40 s: it waits for a real token to expire). Saved runs: `docs/evidence/beat3-*.txt` |
+| `bash scripts/beat3-auth-rejection.sh` | every service refuses bad tokens itself: no token, tampered signature, HS256 forgery, a real expired token, wrong audience, a user token on `/internal`, another rider's trip | last line `RESULT  pass 29  fail 0` (about 40 s: it waits for a real token to expire). Saved runs: `docs/evidence/beat3-*.txt` |
+| `bash scripts/bola-scan.sh` | every route that takes an object id, called by a user who does not own the object: refused, nothing leaked, nothing changed | last line `RESULT  pass 21  fail 0` (about 30 s) |
 
 TODO (week 14): `scripts/beat1-happy-path.sh`, `scripts/beat4-find-the-trace.sh`, each with expected output.
 
@@ -76,7 +77,10 @@ gateway or the Docker network. Details and reasons: [ADR 004](docs/decisions/004
 | anyone -> `/internal/...` through the gateway | - | nginx answers 404 |
 
 A bad, expired or wrong-audience token gets 401; a user's token on `/internal`, or a service that is not
-on the allow-list, gets 403. Tokens and passwords are redacted from the logs.
+on the allow-list, gets 403. Tokens and passwords are redacted from the logs. Every route that takes an object id refuses users who do not own the object
+(`scripts/bola-scan.sh`); the public ratings show the reputation, not the trips or people behind it.
+Session cookies are `HttpOnly` and `SameSite=Lax`; `COOKIE_SECURE` is `false` in docker-compose
+(plain http) - set it to `true` behind TLS.
 
 Changing the realm: make the change in the Keycloak console, then run `./scripts/keycloak-export.sh`.
 It writes `keycloak/bangkok-ride-realm.json` without signing keys, with `${...}` placeholders instead of

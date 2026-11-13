@@ -1,0 +1,32 @@
+BOLA scan   2026-11-12 02:31:59   commit 4248faa   marker BOLA-MARK-1794425519
+== setup: rider A's trip 1 (completed, paid), trip 2 (matched), trip 3 (bidding, kiat bid)
+PASS setup: trip 2 accepted by driver A                           expect 200          got 200
+   trips 7021 7022 7023, payment 12, bid 11, rider A note none, driver A note 23
+
+== monolith API
+PASS rider B reads rider A's payment                              got 403  {"error":"you are not a participant on this payment's trip","requestId
+PASS driver B reads a payment of driver A's trip                  got 403  {"error":"you are not a participant on this payment's trip","requestId
+PASS rider B rates rider A's trip                                 got 403  {"error":"you are not the rider on this trip","requestId":"2d8b1982259
+PASS driver B rates the rider of driver A's trip                  got 403  {"error":"you are not the driver on this trip","requestId":"7f78a71860
+PASS rider A can still rate (nothing was used up)                 expect 200          got 200
+PASS driver B marks driver A's notification read                  got 403  {"error":"this notification does not belong to you","requestId":"b8720
+PASS driver A's notification unchanged                            expect [{'read_at': None}] got [{'read_at': None}]
+
+== web pages (token in the cookie)
+PASS rider B opens rider A's trip page                            got 403
+PASS driver B opens driver A's trip page                          got 403
+
+== Trips API
+PASS rider B reads rider A's trip                                 got 403  {"error":"you are not a participant on this trip","requestId":"d951bc3
+PASS driver B reads driver A's trip                               got 403  {"error":"you are not a participant on this trip","requestId":"fb29120
+PASS rider B cancels rider A's trip                               got 403  {"error":"you are not the rider on this trip","requestId":"70f349c7ac6
+PASS driver B starts driver A's trip                              got 403  {"error":"you are not the driver on this trip","requestId":"69c1e0fada
+PASS driver B completes driver A's trip                           got 403  {"error":"you are not the driver on this trip","requestId":"23a5bc84af
+PASS driver B cancels driver A's trip                             got 403  {"error":"you are not the driver on this trip","requestId":"cd3ead9111
+PASS trip 2 still matched                                         expect matched      got matched
+PASS rider B lists the bids on rider A's trip                     got 403  {"error":"you are not the rider on this trip","requestId":"338fe350654
+PASS rider B accepts a bid on rider A's trip                      got 403  {"error":"you are not the rider on this trip","requestId":"de96e94414e
+PASS driver B withdraws driver A's bid                            got 403  {"error":"you are not the owner of this bid","requestId":"1e556a321c78
+PASS kiat's bid still pending                                     expect pending      got pending
+
+RESULT  pass 21  fail 0
