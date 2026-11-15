@@ -125,16 +125,19 @@ bash scripts/beat4-find-the-trace.sh | tee docs/evidence/beat4-$(date +%Y%m%d-%H
 
 One consumer-driven contract per new boundary (monolith -> Trips, Trips -> Pricing), calling the
 REAL client code (`clients/trips.js`'s `findTrip`, `clients/pricing.js`'s `locate`) against Pact's
-mock server - not a hand-written fetch:
+mock server - not a hand-written fetch. Both boundaries run with one command, in the `pact`
+compose service (`profiles: ["pact"]`, so a normal `docker compose up` never starts it). Needs
+`.env` (`cp .env.example .env` from "Run it" above, if you haven't already) even though the
+`pact` service itself reads none of it - `docker compose run` validates every `${VAR:?}` in the
+whole compose file before starting anything, same as `up`:
 
 ```bash
-docker run --rm -v "$PWD":/app -w /app -e NODE_ENV=test node:20-slim npm run test:pact   # from monolith/
-docker run --rm -v "$PWD":/app -w /app -e NODE_ENV=test node:20-slim npm run test:pact   # from services/trips/
+docker compose run --rm pact
 ```
 
-Each run writes its contract to `monolith/pacts/` / `services/trips/pacts/` (gitignored); the
-script deletes any previous contract file first, since Pact merges interactions into an existing
-file rather than replacing it.
+This writes its contracts to `monolith/pacts/` / `services/trips/pacts/` (gitignored); each
+`test:pact` script deletes any previous contract file first, since Pact merges interactions into
+an existing file rather than replacing it.
 
 Provider verification replays both contracts against the REAL, running Trips and Pricing - not a
 mock - with a real Keycloak token:
@@ -154,9 +157,10 @@ a clean boot restored it.
 
 ### CI
 
-`.github/workflows/ci.yml` runs two jobs: `pact-consumer` (matrix over `monolith` and
-`services/trips` - the mocked consumer tests above, no Docker, no secrets) and `pact-verify`
-(regenerates both contracts, then runs `scripts/pact-verify.sh` above).
+`.github/workflows/ci.yml` runs two jobs: `pact-consumer` (`docker compose run --rm pact` above -
+the mocked consumer tests themselves need no secrets, but the `.env` `docker compose run` requires
+is written the same way `pact-verify` writes its own, below) and `pact-verify` (regenerates both
+contracts, then runs `scripts/pact-verify.sh` above).
 
 Run locally with [`act`](https://github.com/nektos/act) - confirmed on this Mac's native arm64
 (Apple Silicon); `--container-architecture linux/amd64` failed at the Set up Node step when we
@@ -170,10 +174,11 @@ act --secret-file .env --bind
 sibling-container call to the host Docker daemon, and without `--bind` that `$PWD` has no
 counterpart on the host.
 
-`pact-verify` needs no GitHub Secrets. If `MONOLITH_CLIENT_SECRET` and `TRIPS_CLIENT_SECRET` are set as
-repo Secrets the workflow uses them; if not, it generates throwaway random values for that run
-(`openssl rand -hex 24`) and masks them in the log. A local `act --bind` run skips this step if `.env`
-already exists (the workflow only writes one if none exists, never overwriting an existing one).
+Neither job needs GitHub Secrets. If `MONOLITH_CLIENT_SECRET` and `TRIPS_CLIENT_SECRET` are set as
+repo Secrets each workflow's `.env`-writing step uses them; if not, it generates throwaway random
+values for that run (`openssl rand -hex 24`) and masks them in the log. A local `act --bind` run
+skips this step if `.env` already exists (the workflow only writes one if none exists, never
+overwriting an existing one).
 On GitHub (run #5, commit `a019fb9`) all three checks passed, 3m 33s for the whole run; runs #1 to #4
 failed first on the missing client secrets, then on a missing `GRAFANA_ADMIN_PASSWORD`, both fixed.
 

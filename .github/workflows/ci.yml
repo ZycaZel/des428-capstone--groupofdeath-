@@ -12,33 +12,57 @@ env:
   PACT_DO_NOT_TRACK: "true"
 
 jobs:
-  # Stage A: Pact consumer tests. Pure Node, no Docker, no Keycloak, no secrets - both
-  # pact/*.pact.js files stub clients/serviceToken.js with a fake string before the real
-  # client code is required (see monolith/pact/trips-consumer.pact.js and
-  # services/trips/pact/pricing-consumer.pact.js). Deliberately no `secrets:` anywhere in
-  # this job.
+  # Stage A: Pact consumer tests, both boundaries in ONE command - the course brief requires
+  # a single `docker compose run`. Both pact/*.pact.js files stub clients/serviceToken.js with
+  # a fake string before the real client code is required (see
+  # monolith/pact/trips-consumer.pact.js and services/trips/pact/pricing-consumer.pact.js), so
+  # the `pact` service itself needs no Keycloak and no secrets - deliberately no `secrets:` on
+  # the final step below. It still needs a `.env`, though: `docker compose run` validates every
+  # ${VAR:?} in the WHOLE compose file before starting anything, including vars belonging to
+  # services this job never touches (confirmed locally: `docker compose run --rm pact` with no
+  # .env fails the same way `up` would, on MONOLITH_CLIENT_SECRET first) - so this job needs
+  # the exact same "write .env only if missing" step pact-verify below has.
   pact-consumer:
-    name: Pact consumer tests (${{ matrix.dir }})
+    name: Pact consumer tests
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        dir: [monolith, services/trips]
     steps:
       - name: Checkout
         uses: actions/checkout@v4.2.2
 
-      - name: Set up Node
-        uses: actions/setup-node@v4.1.0
-        with:
-          node-version: "20"
+      - name: Write .env for docker compose (only if missing)
+        env:
+          MONOLITH_CLIENT_SECRET: ${{ secrets.MONOLITH_CLIENT_SECRET }}
+          TRIPS_CLIENT_SECRET: ${{ secrets.TRIPS_CLIENT_SECRET }}
+        run: |
+          if [ -f .env ]; then
+            echo ".env already exists - leaving it untouched"
+          else
+            mono="$MONOLITH_CLIENT_SECRET"
+            if [ -z "$mono" ]; then
+              mono="$(openssl rand -hex 24)"
+              echo "::add-mask::$mono"
+            fi
+            trips="$TRIPS_CLIENT_SECRET"
+            if [ -z "$trips" ]; then
+              trips="$(openssl rand -hex 24)"
+              echo "::add-mask::$trips"
+            fi
+            cat > .env <<EOF
+          MONOLITH_CLIENT_SECRET=$mono
+          TRIPS_CLIENT_SECRET=$trips
+          TRIPS_DB_PASSWORD=ci-only-trips-db
+          PRICING_DB_PASSWORD=ci-only-pricing-db
+          KEYCLOAK_ADMIN_USER=admin
+          KEYCLOAK_ADMIN_PASSWORD=ci-only-keycloak
+          RABBITMQ_USER=ci-only
+          RABBITMQ_PASSWORD=ci-only
+          GRAFANA_ADMIN_PASSWORD=ci-only-grafana
+          EOF
+            echo "wrote .env: 2 secrets (from GitHub Secrets, or generated+masked if unset) + CI-only non-secret placeholders"
+          fi
 
-      - name: Install dependencies
-        working-directory: ${{ matrix.dir }}
-        run: npm ci
-
-      - name: Run Pact consumer tests
-        working-directory: ${{ matrix.dir }}
-        run: npm run test:pact
+      - name: Run Pact consumer tests (both boundaries)
+        run: docker compose run --rm pact
 
   # Stage B: Pact provider verification, via scripts/pact-verify.sh against the real Trips
   # and Pricing services.

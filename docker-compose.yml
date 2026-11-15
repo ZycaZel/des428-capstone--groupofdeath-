@@ -299,6 +299,32 @@ services:
         condition: service_healthy
 
   # ---------------------------------------------------------------------------
+  # PACT CONSUMER TESTS (Area E) - `docker compose run --rm pact` runs BOTH new-boundary
+  # contracts (monolith -> Trips, Trips -> Pricing) in one command and exits non-zero if
+  # either fails, replacing two separate `docker run -v "$PWD":/app ... npm run test:pact`
+  # one-liners. Same technique (bind-mount, not build) as those and as scripts/pact-verify.sh;
+  # `npm ci && npm run test:pact` per directory matches what ci.yml's pact-consumer job runs.
+  # Each test:pact script does `rm -f pacts/*.json` itself first (see monolith/package.json,
+  # services/trips/package.json) - contracts land in pact/, not test/ (see ADR 006).
+  # No real service is called (Pact's own mock server stands in for the provider), so no
+  # depends_on; never started by a plain `docker compose up` (profiles: ["pact"]).
+  # ---------------------------------------------------------------------------
+  pact:
+    profiles: ["pact"]
+    image: node:20-slim
+    working_dir: /app
+    environment:
+      NODE_ENV: test
+      PACT_DO_NOT_TRACK: "true"
+    volumes:
+      - ./monolith:/app/monolith
+      - ./services/trips:/app/services/trips
+    command: >
+      sh -c "set -e &&
+      cd monolith && npm ci && npm run test:pact &&
+      cd ../services/trips && npm ci && npm run test:pact"
+
+  # ---------------------------------------------------------------------------
   # JAEGER - distributed tracing backend (Area E). All-in-one image: traces live in memory,
   # so `docker compose restart jaeger` (or `down`) loses them - an accepted tradeoff for an
   # offline, <8GB demo (see ADR 006). Each service's OpenTelemetry SDK (added in a later Area E
