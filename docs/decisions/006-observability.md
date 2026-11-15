@@ -15,7 +15,7 @@ Owner: Area E.
 | 7b | Pact provider verification against the real services | 49bd0e5 |
 | 8 | README section + OWNERS row | f8bfcf5, ae40df7 |
 | 9 | GitHub Actions `ci.yml`, run locally under `act` | 5605c4a |
-| 10 | Pact consumer tests collapsed into one `docker compose run --rm pact` (course brief requires a single command); `pact-consumer` in `ci.yml` updated to match | (this commit) |
+| 10 | Pact consumer tests collapsed into one `docker compose run --rm pact` (course brief requires a single command); `pact-consumer` in `ci.yml` updated to match | a01425e |
 
 ## What we protect
 
