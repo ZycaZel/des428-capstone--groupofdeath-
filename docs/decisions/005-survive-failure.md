@@ -5,11 +5,11 @@ Owner: Area D.
 
 | Stage | What | Commit |
 |---|---|---|
-| 1 | Trips' HTTP client: retries with exponential backoff + full jitter, only for calls safe to repeat; `Idempotency-Key` on settle and refund; monolith settlements honour the key | ba6ae01 |
-| 2 | Three fault switches on `/internal/settlements` (lost reply, slow reply, down for a window), each survived | 8dd0d43 |
-| 3 | `scripts/beat2-failure-recovery.sh`: each fault on a real trip through the gateway | 4630cef |
-| 4 | Race test for bid-place vs bid-accept, committed while it FAILS | ebc0fbe |
-| 5 | The race fixed: check + insert in one transaction, trip row `FOR SHARE` | 2752f59 |
+| 1 | Trips' HTTP client: retries with exponential backoff + full jitter, only for calls safe to repeat; `Idempotency-Key` on settle and refund; monolith settlements honour the key | 1dce808 |
+| 2 | Three fault switches on `/internal/settlements` (lost reply, slow reply, down for a window), each survived | e83a6c5 |
+| 3 | `scripts/beat2-failure-recovery.sh`: each fault on a real trip through the gateway | e29f142 |
+| 4 | Race test for bid-place vs bid-accept, committed while it FAILS | c82c523 |
+| 5 | The race fixed: check + insert in one transaction, trip row `FOR SHARE` | d02f224 |
 
 ## The call we protect: Trips -> monolith `POST /internal/settlements`
 

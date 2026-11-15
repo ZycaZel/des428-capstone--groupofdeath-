@@ -5,16 +5,16 @@ Owner: Area E.
 
 | Stage | What | Commit |
 |---|---|---|
-| 1 | Add Jaeger, Prometheus and Grafana to compose | c842e17 |
-| 2 | OpenTelemetry tracing and `trace_id` in logs, Pricing service | 7a8c5e1 |
-| 3 | OpenTelemetry tracing and `trace_id` in logs, Trips service (joins seam 2) | 5c45c3f |
-| 4 | OpenTelemetry tracing and `trace_id` in logs, monolith (joins seam 1) | d728f5c |
-| 5 | Grafana dashboard (provisioned) | 60e3990 |
-| 6 | `scripts/beat4-find-the-trace.sh` | 962e2a0 |
-| 7a | Pact consumer tests, one per new boundary | 32ca27e |
-| 7b | Pact provider verification against the real services | 6d8677b |
-| 8 | README section + OWNERS row | a9f6548, d0b87ee |
-| 9 | GitHub Actions `ci.yml`, run locally under `act` | 7c3721f |
+| 1 | Add Jaeger, Prometheus and Grafana to compose | 1603aa7 |
+| 2 | OpenTelemetry tracing and `trace_id` in logs, Pricing service | 38b7034 |
+| 3 | OpenTelemetry tracing and `trace_id` in logs, Trips service (joins seam 2) | 8195bc3 |
+| 4 | OpenTelemetry tracing and `trace_id` in logs, monolith (joins seam 1) | 579147f |
+| 5 | Grafana dashboard (provisioned) | fe35881 |
+| 6 | `scripts/beat4-find-the-trace.sh` | cdb1eec |
+| 7a | Pact consumer tests, one per new boundary | 0abecb9 |
+| 7b | Pact provider verification against the real services | 49bd0e5 |
+| 8 | README section + OWNERS row | f8bfcf5, ae40df7 |
+| 9 | GitHub Actions `ci.yml`, run locally under `act` | 5605c4a |
 
 ## What we protect
 
