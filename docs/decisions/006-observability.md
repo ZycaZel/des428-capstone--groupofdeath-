@@ -15,6 +15,7 @@ Owner: Area E.
 | 7b | Pact provider verification against the real services | 49bd0e5 |
 | 8 | README section + OWNERS row | f8bfcf5, ae40df7 |
 | 9 | GitHub Actions `ci.yml`, run locally under `act` | 5605c4a |
+| 10 | Pact consumer tests collapsed into one `docker compose run --rm pact` (course brief requires a single command); `pact-consumer` in `ci.yml` updated to match | (this commit) |
 
 ## What we protect
 
@@ -37,6 +38,9 @@ real service.
 - Clean boot baselines after merging `origin/main` (53918a5) into this branch: pricing 15/0, trips 34/0,
   monolith 41/0, e2e 5/0 (4/1 before the merge), beat2 16/0, beat3 29/0 (27 before the merge),
   bola-scan 21/0, beat4 11/0.
+- `docker compose run --rm pact` (both boundaries, one command): monolith -> Trips pass 1/0, Trips ->
+  Pricing pass 1/0, exit code 0. Re-ran pricing-test, trips-test and monolith-test with the full stack
+  already up: still 15/0, 34/0, 41/0 - unchanged by the new `pact` compose service.
 
 ## Decisions taken on the way (be ready to explain each)
 
@@ -64,6 +68,18 @@ real service.
    overwrite a real one. Compose `${VAR:?}` fails hard on a missing variable, hence the placeholders.
 8. **`act` runs on native arm64.** `--container-architecture linux/amd64` failed at Set up Node on this
    Mac (observed, no log kept).
+9. **Both Pact consumer boundaries run from one `docker compose run --rm pact`.** The course brief
+   requires a single command. The `pact` service bind-mounts `monolith/` and `services/trips/` (same
+   technique as `scripts/pact-verify.sh`'s own `docker run -v`, not a built image) and runs
+   `npm ci && npm run test:pact` in each with `set -e`, so either boundary failing fails the whole
+   command. No real service is needed (Pact's own mock stands in for the provider), so there is no
+   `depends_on`; `profiles: ["pact"]` keeps a plain `docker compose up` from ever starting it.
+   `ci.yml`'s `pact-consumer` job runs the same command instead of its own matrix + `setup-node`.
+   `docker compose run` validates every `${VAR:?}` in the whole file, so even the `pact` service
+   needs a `.env` on a fresh checkout: `cp .env.example .env` locally, and CI writes one with the
+   same only-if-missing step that `pact-verify` uses (we saw `run --rm pact` fail without it, on
+   `MONOLITH_CLIENT_SECRET` first). Cost: each run does `npm ci` in both folders, so the first run
+   on a fresh machine needs network access.
 
 ## Open
 
