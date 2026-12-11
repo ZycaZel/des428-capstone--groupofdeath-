@@ -57,7 +57,7 @@ if [ -z "$TOKEN" ]; then
   exit 2
 fi
 
-HEADERS=$(mktemp)
+HEADERS=$(mktemp "$TMPD/beat4-headers.XXXXXX")   # in $TMPD: Windows curl must be able to write it
 curl -s --max-time "$MAX_TIME" -D "$HEADERS" -o /dev/null -X POST "$GW/web/trips" \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/x-www-form-urlencoded' \
