@@ -6,20 +6,26 @@
 # Keep the evidence:   bash scripts/beat2-failure-recovery.sh | tee docs/evidence/beat2-$(date +%Y%m%d-%H%M).txt
 set -u
 cd "$(dirname "$0")/.."
+# Windows (Git Bash): python3 there is a Windows program. It cannot open Git Bash paths such as
+# /tmp/..., and it ends every line it prints with \r. So temp files live in a path both sides can
+# open, Python's output has \r stripped, and Git Bash does not rewrite /paths passed to docker.
+TMPD=/tmp; command -v cygpath >/dev/null 2>&1 && TMPD=$(cygpath -m /tmp)
+python3() { command python3 "$@" | tr -d '\r'; }
+export MSYS_NO_PATHCONV=1
 
-envval() { grep "^$1=" .env | head -1 | cut -d= -f2-; }
+envval() { grep "^$1=" .env | head -1 | cut -d= -f2- | tr -d '\r'; }
 GW=http://localhost:8080
 KC=http://localhost:8081/realms/bangkok-ride/protocol/openid-connect/token
 SEED_PW="RideHail-2026$(printf '\041')"
 PASS=0; FAIL=0
 
 ms() { python3 -c 'import time; print(int(time.time()*1000))'; }
-jget() { python3 -c "import sys,json; d=json.load(open('/tmp/beat2.body')); print($1)" 2>/dev/null; }
-api() {   # METHOD PATH TOKEN [JSON]  -> sets CODE, body in /tmp/beat2.body
+jget() { python3 -c "import sys,json; d=json.load(open('$TMPD/beat2.body')); print($1)" 2>/dev/null; }
+api() {   # METHOD PATH TOKEN [JSON]  -> sets CODE, body in $TMPD/beat2.body
   if [ -n "${4:-}" ]; then
-    CODE=$(curl -s -o /tmp/beat2.body -w "%{http_code}" -X "$1" -H "Authorization: Bearer $3" -H 'Content-Type: application/json' -d "$4" "$GW$2")
+    CODE=$(curl -s -o $TMPD/beat2.body -w "%{http_code}" -X "$1" -H "Authorization: Bearer $3" -H 'Content-Type: application/json' -d "$4" "$GW$2")
   else
-    CODE=$(curl -s -o /tmp/beat2.body -w "%{http_code}" -X "$1" -H "Authorization: Bearer $3" "$GW$2")
+    CODE=$(curl -s -o $TMPD/beat2.body -w "%{http_code}" -X "$1" -H "Authorization: Bearer $3" "$GW$2")
   fi
 }
 check() {   # label expected actual
@@ -36,9 +42,9 @@ check_ge() {   # label minimum actual
 SVC=$(curl -s -X POST "$KC" -d grant_type=client_credentials -d client_id=trips-service \
   -d client_secret="$(envval TRIPS_CLIENT_SECRET)" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("access_token",""))')
 fault() {   # METHOD [JSON] -> /internal/faults from INSIDE the network, with the trips-service token
-  docker compose exec -T trips node -e 'const [m,t,b]=process.argv.slice(1);fetch("http://monolith:8080/internal/faults",{method:m,headers:{Authorization:"Bearer "+t,"Content-Type":"application/json"},body:b||undefined}).then(r=>r.text()).then(x=>process.stdout.write(x)).catch(e=>process.stdout.write(JSON.stringify({error:e.message})))' "$1" "$SVC" "${2:-}" > /tmp/beat2.fault
+  docker compose exec -T trips node -e 'const [m,t,b]=process.argv.slice(1);fetch("http://monolith:8080/internal/faults",{method:m,headers:{Authorization:"Bearer "+t,"Content-Type":"application/json"},body:b||undefined}).then(r=>r.text()).then(x=>process.stdout.write(x)).catch(e=>process.stdout.write(JSON.stringify({error:e.message})))' "$1" "$SVC" "${2:-}" > $TMPD/beat2.fault
 }
-fget() { python3 -c "import json; d=json.load(open('/tmp/beat2.fault')); print($1)" 2>/dev/null; }
+fget() { python3 -c "import json; d=json.load(open('$TMPD/beat2.fault')); print($1)" 2>/dev/null; }
 trap 'fault DELETE' EXIT
 
 echo "Beat 2 - failure recovery   $(date '+%Y-%m-%d %H:%M:%S')   commit $(git rev-parse --short HEAD)"
@@ -54,9 +60,9 @@ TRIP='{"pickup_addr":"Terminal 21, Sukhumvit","dropoff_addr":"Silom Complex","pi
 
 start_trip() {
   api POST /trips "$RIDER" "$TRIP"; TID=$(jget 'd["id"]')
-  [ "$CODE" = 201 ] || { echo "   could not request a trip ($CODE): $(head -c 200 /tmp/beat2.body)"; exit 2; }
-  api POST "/trips/$TID/accept" "$DRIVER"; [ "$CODE" = 200 ] || { echo "   accept $CODE: $(head -c 200 /tmp/beat2.body)"; exit 2; }
-  api POST "/trips/$TID/start" "$DRIVER";  [ "$CODE" = 200 ] || { echo "   start $CODE: $(head -c 200 /tmp/beat2.body)"; exit 2; }
+  [ "$CODE" = 201 ] || { echo "   could not request a trip ($CODE): $(head -c 200 $TMPD/beat2.body)"; exit 2; }
+  api POST "/trips/$TID/accept" "$DRIVER"; [ "$CODE" = 200 ] || { echo "   accept $CODE: $(head -c 200 $TMPD/beat2.body)"; exit 2; }
+  api POST "/trips/$TID/start" "$DRIVER";  [ "$CODE" = 200 ] || { echo "   start $CODE: $(head -c 200 $TMPD/beat2.body)"; exit 2; }
 }
 earnings() { api GET /drivers/me/earnings "$DRIVER"; jget 'd["balance_cents"]'; }
 

@@ -5,12 +5,18 @@
 # Run from the repo root with the stack up:   bash scripts/bola-scan.sh
 set -u
 cd "$(dirname "$0")/.."
+# Windows (Git Bash): python3 there is a Windows program. It cannot open Git Bash paths such as
+# /tmp/..., and it ends every line it prints with \r. So temp files live in a path both sides can
+# open, Python's output has \r stripped, and Git Bash does not rewrite /paths passed to docker.
+TMPD=/tmp; command -v cygpath >/dev/null 2>&1 && TMPD=$(cygpath -m /tmp)
+python3() { command python3 "$@" | tr -d '\r'; }
+export MSYS_NO_PATHCONV=1
 GW=http://localhost:8080
 SEED_PW="RideHail-2026$(printf '\041')"
 STAMP=$(date +%s)
 MARK="BOLA-MARK-$STAMP"
 PASS=0; FAIL=0
-B=/tmp/bola.body
+B=$TMPD/bola.body
 
 j() { python3 -c "import sys,json; d=json.load(open('$B')); print($1)" 2>/dev/null; }
 api() {   # METHOD PATH TOKEN [JSON]
