@@ -12,7 +12,7 @@
 set -u
 cd "$(dirname "$0")/.."
 
-envval() { grep "^$1=" .env | head -1 | cut -d= -f2-; }
+envval() { grep "^$1=" .env | head -1 | cut -d= -f2- | tr -d '\r'; }
 GW=http://localhost:8080
 KC=http://localhost:8081/realms/bangkok-ride/protocol/openid-connect/token
 RMQ=http://localhost:15672/api/queues/%2F/monolith.trip-events
@@ -20,7 +20,10 @@ SEED_PW="RideHail-2026$(printf '\041')"   # seed users' password (see README)
 PAUSE=${PAUSE:-0}
 PASS=0; FAIL=0
 
-jget() { python3 -c "import sys,json; d=json.load(open('/tmp/beat1.body')); print($1)" 2>/dev/null; }
+# Windows note: python3 there is a Windows program. It cannot open Git Bash paths such as /tmp/...
+# (so files reach it on stdin) and it ends lines with \r (so py strips them).
+py() { python3 "$@" | tr -d '\r'; }
+jget() { py -c "import sys,json; d=json.load(sys.stdin); print($1)" < /tmp/beat1.body 2>/dev/null; }
 api() {   # METHOD PATH TOKEN [JSON]  -> sets CODE and REQ_ID, body in /tmp/beat1.body
   local args=(-s -o /tmp/beat1.body -D /tmp/beat1.head -w "%{http_code}" -X "$1")
   [ -n "$3" ] && args+=(-H "Authorization: Bearer $3")
@@ -39,8 +42,8 @@ step() {   # "title" "METHOD path" "path through the system"
   echo "   path: $3"
 }
 said() { [ -n "${REQ_ID:-}" ] && echo "   X-Request-Id $REQ_ID"; pause; }
-pause() { if [ "$PAUSE" = 1 ]; then read -r -p "   [Enter] next step " _ </dev/tty; fi; }
-issuer() { python3 -c 'import sys,json,base64; t=sys.argv[1].split(".")[1]; t+="="*(-len(t)%4); print(json.loads(base64.urlsafe_b64decode(t))["iss"])' "$1" 2>/dev/null; }
+pause() { if [ "$PAUSE" = 1 ]; then read -r -p "   [Enter] next step " _; fi; }
+issuer() { py -c 'import sys,json,base64; t=sys.argv[1].split(".")[1]; t+="="*(-len(t)%4); print(json.loads(base64.urlsafe_b64decode(t))["iss"])' "$1" 2>/dev/null; }
 eventually() {   # seconds "python test on the body" METHOD PATH TOKEN -> 1 when the test passes
   local i
   for i in $(seq 1 "$1"); do
@@ -52,7 +55,7 @@ eventually() {   # seconds "python test on the body" METHOD PATH TOKEN -> 1 when
 }
 rmq_published() {   # total messages published to the monolith's queue so far (RabbitMQ management API)
   curl -s -u "$(envval RABBITMQ_USER):$(envval RABBITMQ_PASSWORD)" "$RMQ" \
-    | python3 -c 'import sys,json; print(json.load(sys.stdin).get("message_stats",{}).get("publish",0))' 2>/dev/null || echo "?"
+    | py -c 'import sys,json; print(json.load(sys.stdin).get("message_stats",{}).get("publish",0))' 2>/dev/null
 }
 
 echo "Beat 1 - happy path   $(date '+%Y-%m-%d %H:%M:%S')   commit $(git rev-parse --short HEAD)"
@@ -124,7 +127,7 @@ check "trip.paid notification for trip $TID" 1 "$(eventually 10 "any(n.get('type
 
 step "10. The trip's lifecycle log" "GET /internal/trips/$TID/events" "monolith service token (Keycloak) -> Trips, from INSIDE the network"
 SVC=$(curl -s -X POST "$KC" -d grant_type=client_credentials -d client_id=monolith \
-  -d client_secret="$(envval MONOLITH_CLIENT_SECRET)" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("access_token",""))')
+  -d client_secret="$(envval MONOLITH_CLIENT_SECRET)" | py -c 'import sys,json; print(json.load(sys.stdin).get("access_token",""))')
 EVENTS=$(docker compose exec -T trips node -e 'const [u,t]=process.argv.slice(1);fetch(u,{headers:{Authorization:"Bearer "+t}}).then(r=>r.json()).then(d=>console.log(d.map(e=>e.type).join(" "))).catch(e=>console.log("error "+e.message))' "http://trips:3001/internal/trips/$TID/events" "$SVC" | tr -d '\r')
 check "events in Trips' database" "4" "$(echo "$EVENTS" | wc -w | tr -d ' ')"
 echo "   $EVENTS"; pause
