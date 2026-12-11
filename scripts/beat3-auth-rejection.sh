@@ -5,8 +5,14 @@
 # Keep the evidence:   bash scripts/beat3-auth-rejection.sh | tee docs/evidence/beat3-$(date +%Y%m%d-%H%M).txt
 set -u
 cd "$(dirname "$0")/.."
+# Windows (Git Bash): python3 there is a Windows program. It cannot open Git Bash paths such as
+# /tmp/..., and it ends every line it prints with \r. So temp files live in a path both sides can
+# open, Python's output has \r stripped, and Git Bash does not rewrite /paths passed to docker.
+TMPD=/tmp; command -v cygpath >/dev/null 2>&1 && TMPD=$(cygpath -m /tmp)
+python3() { command python3 "$@" | tr -d '\r'; }
+export MSYS_NO_PATHCONV=1
 
-envval() { grep "^$1=" .env | head -1 | cut -d= -f2-; }
+envval() { grep "^$1=" .env | head -1 | cut -d= -f2- | tr -d '\r'; }
 MONO_SECRET=$(envval MONOLITH_CLIENT_SECRET)
 TRIPS_SECRET=$(envval TRIPS_CLIENT_SECRET)
 KC_PASS=$(envval KEYCLOAK_ADMIN_PASSWORD)
@@ -34,9 +40,9 @@ PY
 }
 
 via_gateway() {   # path token  -> "status body"   (from outside, like a real client)
-  if [ -n "$2" ]; then curl -s -o /tmp/beat3.body -w "%{http_code}" -H "Authorization: Bearer $2" "$GW$1"
-  else curl -s -o /tmp/beat3.body -w "%{http_code}" "$GW$1"; fi
-  echo " $(head -c 90 /tmp/beat3.body | tr -d '\n')"
+  if [ -n "$2" ]; then curl -s -o $TMPD/beat3.body -w "%{http_code}" -H "Authorization: Bearer $2" "$GW$1"
+  else curl -s -o $TMPD/beat3.body -w "%{http_code}" "$GW$1"; fi
+  echo " $(head -c 90 $TMPD/beat3.body | tr -d '\n')"
 }
 inside() {        # url token  -> "status body"   (from INSIDE the Docker network: an attacker who got in)
   docker compose exec -T trips node -e 'const [u,t]=process.argv.slice(1);fetch(u,{headers:t?{Authorization:"Bearer "+t}:{}}).then(async r=>console.log(r.status+" "+(await r.text()).slice(0,90).replace(/\n/g," "))).catch(e=>console.log("000 "+e.message))' "$1" "${2:-}"
@@ -126,9 +132,9 @@ else
 fi
 
 echo; echo "== 7. Public ratings: the reputation yes, the trips and people no (BOLA fix)"
-CODE7=$(curl -s -o /tmp/beat3.body -w "%{http_code}" "$GW/drivers/1/ratings")
+CODE7=$(curl -s -o $TMPD/beat3.body -w "%{http_code}" "$GW/drivers/1/ratings")
 check "anonymous reads driver 1's ratings"                 200 "$CODE7"
-check "  ... and sees no trip_id, rider_id or exact time"  0 "$(python3 -c 'import json; d=json.load(open("/tmp/beat3.body")); print(sum(1 for x in d if "trip_id" in x or "rider_id" in x or "created_at" in x))')"
+check "  ... and sees no trip_id, rider_id or exact time"  0 "$(python3 -c 'import sys,json; d=json.load(open(sys.argv[1])); print(sum(1 for x in d if "trip_id" in x or "rider_id" in x or "created_at" in x))' "$TMPD/beat3.body")"
 
 echo; echo "RESULT  pass $PASS  fail $FAIL"
 [ "$FAIL" -eq 0 ]

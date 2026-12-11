@@ -58,12 +58,11 @@ docker compose run --rm monolith-test    # the monolith's own suite (prices trip
 
 | Script | Shows | Expected |
 |---|---|---|
+| `bash scripts/beat1-happy-path.sh` | one instant trip and one bidding trip, request by request, each step printing the path it takes: gateway -> Pricing (quote), gateway -> Trips -> Pricing (locate, fare), Trips -> monolith (driver check, settlement), monolith -> Trips (payment, rating checks), Trips outbox -> RabbitMQ -> monolith (losing bidder told), Keycloak (issuer of every token). `PAUSE=1` waits for Enter after each step, for narrating | last line `RESULT  pass 28  fail 0` (about 20 s). Saved runs: `docs/evidence/beat1-*.txt` |
 | `bash scripts/beat2-failure-recovery.sh` | the settlement call survives three injected failures (reply lost after the write, reply slower than the timeout, settlements down for 8 s): each trip completes and the driver is credited once | last line `RESULT  pass 16  fail 0` (about 40 s). Saved runs: `docs/evidence/beat2-*.txt` |
 | `bash scripts/beat3-auth-rejection.sh` | every service refuses bad tokens itself: no token, tampered signature, HS256 forgery, a real expired token, wrong audience, a user token on `/internal`, another rider's trip | last line `RESULT  pass 29  fail 0` (about 40 s: it waits for a real token to expire). Saved runs: `docs/evidence/beat3-*.txt` |
 | `bash scripts/bola-scan.sh` | every route that takes an object id, called by a user who does not own the object: refused, nothing leaked, nothing changed | last line `RESULT  pass 21  fail 0` (about 30 s) |
 | `bash scripts/beat4-find-the-trace.sh` | fires one request through the gateway, then finds that same request as one trace in Jaeger, spanning monolith -> Trips -> Pricing (both seams) | last line `RESULT  pass 11  fail 0`. Saved runs: `docs/evidence/beat4-*.txt` |
-
-TODO (week 14): `scripts/beat1-happy-path.sh`, with expected output.
 
 ## Security (Area B)
 
